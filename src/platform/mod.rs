@@ -19,6 +19,7 @@ use windows_sys::{
 
 mod audio;
 mod instance;
+pub mod settings;
 mod tray;
 mod window;
 pub use audio::play;

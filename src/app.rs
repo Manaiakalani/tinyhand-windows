@@ -21,11 +21,13 @@ pub struct App {
     pub(crate) dirty: bool,
     displays: Drawings,
     warned: bool,
+    pass_locked: bool,
+    wait_escape_up: bool,
     save_failed: bool,
 }
 impl App {
     pub fn new(hwnd: HWND) -> Self {
-        let config = Config::open();
+        let mut config = Config::open();
         let (scene, sound) = config.load().unwrap_or_else(|err| {
             ShowError::display(&format!("Could not load settings: {err}. Using defaults."));
             crate::config::decode(serde_json::Value::Null)
@@ -39,6 +41,8 @@ impl App {
             dirty: true,
             displays: Drawings::default(),
             warned: false,
+            pass_locked: false,
+            wait_escape_up: false,
             save_failed: false,
         }
     }
@@ -62,6 +66,7 @@ impl App {
     fn clear(&mut self) {
         self.displays.clear();
         self.scene.strokes.clear();
+        self.scene.redo.clear();
         self.scene.invalidate();
         unsafe {
             ReleaseCapture();
@@ -71,7 +76,10 @@ impl App {
         unsafe {
             KillTimer(self.hwnd, 1);
             if self.surface.take().is_some() {
-                unregister(self.hwnd, false);
+                unregister(self.hwnd, 1..COUNT);
+                self.pass_locked = false;
+                self.scene.pass = false;
+                set_transparent(self.hwnd, false);
                 ShowWindow(self.hwnd, SW_HIDE);
                 arrow(true);
             }
@@ -98,10 +106,13 @@ impl App {
             self.displays.store(
                 old.device,
                 (old.size.cx, old.size.cy),
-                std::mem::take(&mut self.scene.strokes),
+                (
+                    std::mem::take(&mut self.scene.strokes),
+                    std::mem::take(&mut self.scene.redo),
+                ),
             );
         }
-        self.scene.strokes = self
+        (self.scene.strokes, self.scene.redo) = self
             .displays
             .restore(next.device, (next.size.cx, next.size.cy));
         self.scene.invalidate();
@@ -125,18 +136,153 @@ impl App {
                     return;
                 }
             }
-            let keys = register(self.hwnd, false);
+            let keys = self.shortcuts().register(self.hwnd, 1..COUNT);
             if !keys.is_empty() && !self.warned {
                 self.warned = true;
                 ShowError::display(&format!(
-                    "Ctrl+Alt shortcuts unavailable for {keys:?}. Use the toolbar instead."
+                    "Shortcuts unavailable: {keys:?}. Open Settings to change them."
                 ));
             }
         }
     }
+
+    pub fn key_action(&self, key: usize) -> Option<Action> {
+        if self.surface.is_none()
+            || self.scene.pass
+            || (self.wait_escape_up && key == VK_ESCAPE as usize)
+        {
+            return None;
+        }
+        self.shortcuts().local(key)
+    }
+    pub fn shortcuts(&self) -> Shortcuts {
+        self.config.shortcuts
+    }
+    fn settings(&mut self) {
+        let active = self.surface.is_some();
+        if self.scene.drawing() {
+            self.mouse(WM_LBUTTONUP, cursor())
+        }
+        unsafe {
+            KillTimer(self.hwnd, 1);
+            if active {
+                ShowWindow(self.hwnd, SW_HIDE);
+            }
+            arrow(true);
+        }
+        unregister(self.hwnd, 0..COUNT);
+        let options = settings::Options {
+            style: self.scene.style,
+            size: SIZES
+                .iter()
+                .position(|&s| s == self.scene.size)
+                .unwrap_or(1),
+            fade: TIMES
+                .iter()
+                .position(|&s| s == self.scene.fade)
+                .unwrap_or(0),
+            sound: self.scene.sound,
+            effect: self.sound,
+            hold_space: self.config.hold_space,
+            shortcuts: self.shortcuts(),
+        };
+        if let Some(o) = settings::open(self.hwnd, options) {
+            self.config.shortcuts = o.shortcuts;
+            self.config.hold_space = o.hold_space;
+            self.scene.size = SIZES[o.size];
+            self.scene.fade = TIMES[o.fade];
+            self.scene.sound = o.sound;
+            self.sound = o.effect;
+            if self.scene.style != o.style {
+                self.scene.style = o.style;
+                self.scene.hand = Hand::load(o.style);
+            }
+            self.warned = false;
+        }
+        self.wait_escape_up = down(VK_ESCAPE);
+        let count = if !active {
+            1
+        } else if self.scene.pass {
+            2
+        } else {
+            COUNT
+        };
+        let conflicts = self.shortcuts().register(self.hwnd, 0..count);
+        if !conflicts.is_empty() {
+            ShowError::display(&format!("Unavailable shortcuts: {}", conflicts.join(", ")))
+        }
+        if active {
+            self.dirty = true;
+            self.tick();
+            if self.surface.is_some() {
+                unsafe {
+                    ShowWindow(
+                        self.hwnd,
+                        if self.scene.pass {
+                            SW_SHOWNOACTIVATE
+                        } else {
+                            SW_SHOW
+                        },
+                    );
+                    if !self.scene.pass {
+                        SetForegroundWindow(self.hwnd);
+                    }
+                    if SetTimer(self.hwnd, 1, 16, None) == 0 {
+                        self.hide();
+                        ShowError::display("Could not restart the overlay timer.")
+                    }
+                }
+            }
+        }
+    }
+    fn pass(&mut self, enabled: bool) {
+        if self.scene.pass == enabled {
+            return;
+        }
+        if self.scene.drawing() {
+            self.mouse(WM_LBUTTONUP, cursor())
+        }
+        if !set_transparent(self.hwnd, enabled) {
+            self.hide();
+            ShowError::display("Could not switch click-through mode.");
+            return;
+        }
+        self.scene.pass = enabled;
+        if enabled {
+            unregister(self.hwnd, 2..COUNT);
+            arrow(true);
+        } else {
+            let conflicts = self.shortcuts().register(self.hwnd, 2..COUNT);
+            if !conflicts.is_empty() && !self.warned {
+                self.warned = true;
+                ShowError::display(&format!("Unavailable shortcuts: {}", conflicts.join(", ")));
+            }
+            unsafe {
+                SetForegroundWindow(self.hwnd);
+            }
+        }
+        self.dirty = true;
+    }
     pub fn act(&mut self, action: Action) {
         use Action::*;
         match action {
+            Settings => self.settings(),
+            Pass => {
+                if self.surface.is_none() {
+                    self.show()
+                }
+                if self.surface.is_some() {
+                    self.pass_locked = !self.pass_locked;
+                    self.pass(self.pass_locked);
+                }
+            }
+            Undo | Redo => {
+                if !self.scene.drawing() {
+                    self.scene.history(action == Redo);
+                }
+                self.dirty = true;
+                return;
+            }
             Toggle => {
                 if self.surface.is_some() {
                     self.hide()
@@ -177,7 +323,13 @@ impl App {
         }
     }
     pub fn popup(&mut self) {
-        if let Some(action) = menu(self.hwnd, self.surface.is_some(), &self.scene, self.sound) {
+        if let Some(action) = menu(
+            self.hwnd,
+            self.surface.is_some(),
+            &self.scene,
+            self.sound,
+            &self.shortcuts(),
+        ) {
             self.act(action)
         }
         self.dirty = true;
@@ -186,9 +338,22 @@ impl App {
         if self.surface.is_none() {
             return;
         }
-        if down(VK_ESCAPE) {
+        if !down(VK_ESCAPE) {
+            self.wait_escape_up = false;
+        } else if !self.wait_escape_up {
             self.act(Action::Hide);
             return;
+        }
+        let holding = self.config.hold_space
+            && down(VK_SPACE)
+            && (self.scene.pass || unsafe { GetForegroundWindow() } == self.hwnd);
+        let desired = self.pass_locked || holding;
+        if desired != self.scene.pass {
+            self.pass(desired);
+            self.save();
+            if self.surface.is_none() {
+                return;
+            }
         }
         let pos = cursor();
         if self.scene.drawing() && !down(VK_LBUTTON) {
@@ -213,7 +378,9 @@ impl App {
         }
         if self.dirty || p != s.pos {
             s.pos = p;
-            arrow(!s.drawing() && hit(surf.size.cx as f32, surf.size.cy as f32, p).is_some());
+            if !s.pass {
+                arrow(!s.drawing() && hit(surf.size.cx as f32, surf.size.cy as f32, p).is_some());
+            }
             if let Some(again) = surf.frame(self.hwnd, s) {
                 self.dirty = again
             } else {

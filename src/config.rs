@@ -1,6 +1,7 @@
 use crate::{
     actions::{SIZES, TIMES},
     catalog::*,
+    input::Shortcuts,
     render::Scene,
 };
 use serde_json::{Value, json};
@@ -27,6 +28,8 @@ fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
 pub struct Config {
     dir: PathBuf,
     previous: String,
+    pub shortcuts: Shortcuts,
+    pub hold_space: bool,
 }
 impl Config {
     pub fn open() -> Self {
@@ -37,9 +40,11 @@ impl Config {
         Self {
             dir,
             previous: String::new(),
+            shortcuts: Shortcuts::default(),
+            hold_space: true,
         }
     }
-    pub fn load(&self) -> io::Result<(Scene, usize)> {
+    pub fn load(&mut self) -> io::Result<(Scene, usize)> {
         let path = self.dir.join("settings.json");
         let v = match fs::read(path) {
             Ok(bytes) => match serde_json::from_slice(&bytes) {
@@ -55,6 +60,8 @@ impl Config {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Value::Null,
             Err(e) => return Err(e),
         };
+        self.shortcuts = Shortcuts::load(&v["shortcuts"]);
+        self.hold_space = v["holdSpace"].as_bool().unwrap_or(true);
         Ok(decode(v))
     }
     pub fn save(&mut self, s: &Scene, sound: usize, active: bool) -> io::Result<()> {
@@ -64,7 +71,7 @@ impl Config {
             "soundOn": s.sound,
             "effect": SOUNDS[sound].0,
             "size": s.size,
-            "fade": s.fade
+            "fade": s.fade,"holdSpace":self.hold_space,"shortcuts":self.shortcuts.json()
         });
         let settings = state.to_string();
         if self.previous != settings {
@@ -73,6 +80,7 @@ impl Config {
         }
         state["pid"] = json!(std::process::id());
         state["active"] = json!(active);
+        state["clickThrough"] = json!(s.pass);
         state["styles"] = Value::Array(
             STYLES
                 .iter()
@@ -123,6 +131,8 @@ mod tests {
         let mut config = Config {
             dir: dir.clone(),
             previous: String::new(),
+            shortcuts: Shortcuts::default(),
+            hold_space: true,
         };
         let (mut scene, sound) =
             decode(json!({"style":"unknown","size":999,"fade":-3,"effect":"invalid"}));

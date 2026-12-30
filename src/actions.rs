@@ -4,6 +4,10 @@ pub const TIMES: [f32; 3] = [3., 10., 0.];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    Settings,
+    Pass,
+    Undo,
+    Redo,
     Toggle,
     Clear,
     ToggleSound,
@@ -24,6 +28,10 @@ impl Action {
             .unwrap_or(arg)
             .trim_end_matches('/');
         Some(match arg {
+            "settings" => Settings,
+            "clickthrough" => Pass,
+            "undo" => Undo,
+            "redo" => Redo,
             "toggle" => Toggle,
             "clear" => Clear,
             "sound" | "sound/toggle" => ToggleSound,
@@ -42,6 +50,10 @@ impl Action {
     // Numeric IDs exist only at the native menu and cross-process message boundaries.
     pub fn id(self) -> usize {
         match self {
+            Settings => 30,
+            Pass => 31,
+            Undo => 32,
+            Redo => 33,
             Toggle => 1,
             Clear => 2,
             ToggleSound => 3,
@@ -58,6 +70,10 @@ impl Action {
     }
     pub fn decode(id: usize) -> Option<Self> {
         Some(match id {
+            30 => Settings,
+            31 => Pass,
+            32 => Undo,
+            33 => Redo,
             1 => Toggle,
             2 => Clear,
             3 => ToggleSound,

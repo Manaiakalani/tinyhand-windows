@@ -56,6 +56,8 @@ pub struct Scene {
     pub hand: Option<Hand>,
     pub thumbs: Vec<Option<Hand>>,
     pub strokes: Vec<Ink>,
+    pub redo: Vec<Ink>,
+    pub pass: bool,
     pub press: f32,
     pub grip: f32,
     pub pos: Point,
@@ -71,6 +73,8 @@ impl Scene {
             hand: Hand::load(style),
             thumbs: PINNED.iter().map(|&id| Hand::load(id)).collect(),
             strokes: vec![],
+            redo: vec![],
+            pass: false,
             press: 0.,
             grip: f32::NAN,
             pos: Point::zero(),
@@ -79,6 +83,30 @@ impl Scene {
             style,
             sound: true,
         }
+    }
+    pub fn finish_stroke(&mut self) {
+        if let Some(ink) = self.strokes.last_mut().filter(|i| i.done.is_none()) {
+            if ink.points.len() < 2 {
+                self.strokes.pop();
+            } else {
+                ink.done = Some(Instant::now());
+                self.redo.clear();
+            }
+        }
+    }
+    pub fn history(&mut self, redo: bool) {
+        if self.drawing() {
+            return;
+        }
+        if redo {
+            if let Some(mut line) = self.redo.pop() {
+                line.done = Some(Instant::now());
+                self.strokes.push(line);
+            }
+        } else if let Some(line) = self.strokes.pop() {
+            self.redo.push(line);
+        }
+        self.invalidate();
     }
     pub fn invalidate(&mut self) {
         self.cache = Cache::default();
@@ -95,7 +123,7 @@ impl Scene {
             self.grip = goal
         }
         self.grip += (goal - self.grip) * 0.09;
-        let hover = hit(w, h, p);
+        let hover = if self.pass { None } else { hit(w, h, p) };
         if hover.is_none() || self.drawing() {
             if let Some(hand) = &self.hand {
                 let dy = h * 1.12 - p.y;
@@ -114,7 +142,9 @@ impl Scene {
             self.press *= 0.8;
             animate |= self.press > 0.005;
         }
-        self.toolbar(c, w, h, hover);
+        if !self.pass {
+            self.toolbar(c, w, h, hover);
+        }
         animate
     }
 }
@@ -162,7 +192,7 @@ mod tests {
         scene.render(&mut pix.as_mut());
         assert_eq!(pix.pixel(0, 0).unwrap().alpha(), 1);
         assert!(pix.pixel(330, 174).unwrap().alpha() > 120);
-        assert_eq!(hit(900., 600., Point::from_xy(241., 562.)), Some(0));
+        assert_eq!(hit(900., 600., Point::from_xy(203., 562.)), Some(0));
         if std::env::var_os("TINYHAND_PREVIEW").is_some() {
             for px in pix.data_mut().as_chunks_mut::<4>().0 {
                 px.swap(0, 2)

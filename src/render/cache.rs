@@ -110,7 +110,8 @@ impl Cache {
             }
             let (x, y, d) = bar(size.0 as f32, size.1 as f32);
             if let Some(rect) =
-                Rect::from_xywh(x - d, y - d, 14. * d, 2. * d).and_then(|r| r.round_out())
+                Rect::from_xywh(x - d, y - d, (toolbar::BUTTONS + 2) as f32 * d, 2. * d)
+                    .and_then(|r| r.round_out())
             {
                 self.restore(c, rect)
             }

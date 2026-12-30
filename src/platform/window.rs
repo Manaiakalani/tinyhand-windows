@@ -175,3 +175,17 @@ impl Surface {
         }
     }
 }
+
+// WS_EX_TRANSPARENT on a layered window delegates mouse hit-testing to
+// the next window. Keep the pointer and ink visible while doing so.
+pub fn set_transparent(hwnd: HWND, on: bool) -> bool {
+    unsafe {
+        let style = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+        let mask = WS_EX_TRANSPARENT | WS_EX_NOACTIVATE;
+        let next = if on { style | mask } else { style & !mask };
+        if style != next {
+            SetWindowLongW(hwnd, GWL_EXSTYLE, next as i32);
+        }
+        GetWindowLongW(hwnd, GWL_EXSTYLE) as u32 == next
+    }
+}

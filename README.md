@@ -13,6 +13,10 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Action | Control |
 | --- | --- |
 | Toggle the overlay | Ctrl+Alt+H or click the tray icon |
+| Open Settings | Right-click the tray icon or open **…** and choose **Settings** |
+| Temporarily click through | Hold Space while the pointer has focus |
+| Toggle click-through | Ctrl+Alt+P |
+| Undo / redo a stroke | Ctrl+Z / Ctrl+Y or the curved toolbar arrows |
 | Tap or draw | Left click or drag |
 | Straight line | Shift + drag |
 | Arrow | Alt + drag, optionally with Shift |
@@ -23,6 +27,14 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Quit the process | Choose **Quit TinyHand** from the menu |
 
 The overlay captures mouse clicks on the current monitor. The overlay follows the cursor between monitors. Each display keeps its own drawing while the overlay is on. Ink continues to age off-screen. Clear and Esc remove ink from all displays. Display resolution changes scale the drawing to the new dimensions. A shortcut reserved by another app may be unavailable. The toolbar and tray menu remain usable.
+
+## Settings and history
+
+Settings lets you change the hand, size, ink lifetime, tap sound, Space behavior and 13 shortcuts. Pick a modifier combination and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults in the dialog. **Save** applies changes immediately. **Cancel** discards them. Esc always hides the overlay outside Settings.
+
+Click-through keeps the pointer and ink visible and hides the toolbar. Clicks reach the window underneath. Press the click-through shortcut again or use the tray menu to resume drawing. Undo and redo are local to the focused overlay, so they remain available to other apps.
+
+Undo works on visible strokes on the current display. Redo restarts a stroke’s fade timer. A new stroke discards redo history. Tapping without drawing preserves it. Clear and Esc discard history on all displays. Select **Keep until cleared** to edit drawings without a timer.
 
 ## Automation
 
@@ -38,9 +50,9 @@ Pass a command directly to the executable. Subsequent invocations send commands 
 .\tinyhand.exe quit
 ```
 
-Also supported are `toggle`, `sound/on`, and `sound/toggle`. The same commands accept a `tinyhand://` prefix as a command-line argument. Windows URL protocol registration is not automatic.
+Also supported are `settings`, `clickthrough` (toggle), `undo`, `redo`, `toggle`, `sound/on`, and `sound/toggle`. The same commands accept a `tinyhand://` prefix as a command-line argument. Windows URL protocol registration is not automatic.
 
-Settings live in `%LOCALAPPDATA%\TinyHand\settings.json`. While running, the adjacent `state.json` lists the PID, active state, selected style, sound status and available styles.
+Settings live in `%LOCALAPPDATA%\TinyHand\settings.json`. While running, the adjacent `state.json` lists the PID, active state, click-through state, shortcuts, selected style, sound status and available styles.
 
 ## Build and test
 
@@ -64,7 +76,7 @@ cargo test --release --locked frame_times -- --ignored --nocapture
 cargo test --release --locked smoke::desktop -- --ignored
 ```
 
-The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It excludes Windows composition, live drawing and fading. The desktop test briefly displays a real overlay. It uses a separate window class and temporary settings, skips global shortcuts and checks concurrent startup, style changes, pointer hit testing and shutdown.
+The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It excludes Windows composition, live drawing and fading. The desktop test briefly displays a real overlay. It uses a separate window class and temporary settings, skips global shortcuts and checks concurrent startup, settings save and cancel, style changes, click-through hit testing and shutdown.
 
 ### Code layout
 
@@ -75,7 +87,7 @@ The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with
 
 ## Port status
 
-This first Windows version uses a layered window, a software renderer and a native tray menu. Custom hand creation, configurable shortcuts and toolbar pins, temporary click-through, shadows and automatic updates remain macOS-only. The Windows binary is unsigned.
+This first Windows version uses a layered window, a software renderer and a native tray menu. Custom hand creation, customizable toolbar pins, shadows and automatic updates remain macOS-only. The Windows binary is unsigned.
 
 ## License
 

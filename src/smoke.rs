@@ -73,15 +73,36 @@ fn desktop() {
     let hwnd = unsafe { FindWindowW(CLASS, null()) };
     assert!(!hwnd.is_null());
     let pid = read()["pid"].as_u64().unwrap();
-    for (command, active) in [("on", true), ("style/laser", true), ("off", false)] {
+    // Save a different toggle and verify Cancel preserves the previous choice.
+    let dialog = || unsafe { FindWindowW(w!("#32770"), w!("TinyHand Test Settings")) };
+    for (command, letter) in [(IDOK, 9), (IDCANCEL, 10)] {
+        children.0.push(launch("settings"));
+        until(|| {
+            !dialog().is_null()
+                && unsafe { SendDlgItemMessageW(dialog(), 200, CB_GETCOUNT, 0, 0) } == 36
+        });
+        unsafe {
+            SendDlgItemMessageW(dialog(), 200, CB_SETCURSEL, letter, 0);
+            PostMessageW(dialog(), WM_COMMAND, command as usize, 0);
+        }
+        until(|| dialog().is_null() && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J");
+    }
+    for (command, active, pass) in [
+        ("on", true, false),
+        ("style/laser", true, false),
+        ("clickthrough", true, true),
+        ("clickthrough", true, false),
+        ("off", false, false),
+    ] {
         children.0.push(launch(command));
         until(|| {
             let data = read();
             data["pid"] == pid
                 && data["active"] == active
+                && data["clickThrough"] == pass
                 && (command != "style/laser" || data["style"] == "laser")
                 && (unsafe { IsWindowVisible(hwnd) } != 0) == active
-                && (unsafe { WindowFromPoint(cursor()) } == hwnd) == active
+                && (unsafe { WindowFromPoint(cursor()) } == hwnd) == (active && !pass)
         });
         if command == "on" {
             unsafe {

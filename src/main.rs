@@ -74,9 +74,9 @@ fn run(action: Option<Action>) {
             return;
         }
         let mut app = App::new(hwnd);
-        if !input::register(hwnd, true).is_empty() {
+        if !app.shortcuts().register(hwnd, 0..1).is_empty() {
             ShowError::display(
-                "Ctrl+Alt+H is already in use. Click the tray icon to toggle TinyHand.",
+                "The toggle shortcut is unavailable. Right-click the tray icon to open Settings.",
             )
         }
         if let Some(action) = action {
@@ -97,7 +97,7 @@ fn run(action: Option<Action>) {
             let key = msg.wParam;
             match msg.message {
                 WM_HOTKEY => {
-                    if let Some(action) = input::shortcut(key) {
+                    if let Some(&action) = key.checked_sub(1).and_then(|i| input::ACTIONS.get(i)) {
                         app.act(action)
                     }
                 }
@@ -118,7 +118,7 @@ fn run(action: Option<Action>) {
                 }
                 WM_RBUTTONUP => app.popup(),
                 WM_KEYDOWN | WM_SYSKEYDOWN => {
-                    if let Some(action) = input::key_action(key) {
+                    if let Some(action) = app.key_action(key) {
                         app.act(action)
                     } else {
                         DispatchMessageW(&msg);
@@ -131,7 +131,7 @@ fn run(action: Option<Action>) {
         }
         app.shutdown();
         tray(hwnd, false);
-        input::unregister(hwnd, true);
+        input::unregister(hwnd, 0..1);
         DestroyWindow(hwnd);
     }
 }

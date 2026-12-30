@@ -1,12 +1,15 @@
 use super::mods;
 use crate::{actions::Action, app::App, catalog::*, render::*};
-use std::time::Instant;
+
 use windows_sys::Win32::{
     Foundation::POINT,
     UI::{Input::KeyboardAndMouse::*, WindowsAndMessaging::*},
 };
 impl App {
     pub fn mouse(&mut self, msg: u32, p: POINT) {
+        if self.scene.pass {
+            return;
+        }
         let Some(surf) = &self.surface else { return };
         let p = surf.local(p);
         let s = &mut self.scene;
@@ -17,7 +20,9 @@ impl App {
                     0..8 => self.act(Action::Style(PINNED[i])),
                     8 => self.popup(),
                     9 => self.act(Action::ToggleSound),
-                    10 => self.act(Action::Clear),
+                    10 => self.act(Action::Undo),
+                    11 => self.act(Action::Redo),
+                    12 => self.act(Action::Clear),
                     _ => self.act(Action::Hide),
                 }
                 return;
@@ -43,10 +48,7 @@ impl App {
                 unsafe {
                     ReleaseCapture();
                 }
-                ink.done = Some(Instant::now());
-                if ink.points.len() < 2 {
-                    s.strokes.pop();
-                }
+                s.finish_stroke();
             }
         }
     }
