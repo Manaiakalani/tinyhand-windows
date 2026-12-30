@@ -4,6 +4,7 @@ use super::*;
 // from the static ink layer. A replacement DIB must invalidate this cache.
 #[derive(Default)]
 pub(super) struct Cache {
+    pub toolbar: Option<IntRect>,
     pub pointer: [Option<IntRect>; 2],
     layer: Option<Pixmap>,
     last: Option<(usize, Instant)>,
@@ -108,14 +109,11 @@ impl Cache {
             for rect in self.pointer.into_iter().flatten().chain(self.live) {
                 self.restore(c, rect)
             }
-            let (x, y, d) = bar(size.0 as f32, size.1 as f32);
-            if let Some(rect) =
-                Rect::from_xywh(x - d, y - d, (toolbar::BUTTONS + 2) as f32 * d, 2. * d)
-                    .and_then(|r| r.round_out())
-            {
-                self.restore(c, rect)
+            if let Some(rect) = self.toolbar {
+                self.restore(c, rect);
             }
         }
+        self.toolbar = None;
         self.pointer = [None; 2];
         self.live = None;
         if let Some(ink) = strokes.get(completed) {

@@ -67,6 +67,7 @@ impl App {
         self.config.cleanup();
     }
     fn clear(&mut self) {
+        self.scene.drag = None;
         self.displays.clear();
         self.scene.strokes.clear();
         self.scene.redo.clear();
@@ -94,7 +95,7 @@ impl App {
         if self.surface.is_none() {
             return;
         }
-        if self.scene.drawing() {
+        if self.scene.drawing() || self.scene.drag.is_some() {
             self.mouse(WM_LBUTTONUP, cursor())
         }
         self.change_display(cursor());
@@ -163,7 +164,7 @@ impl App {
     }
     fn settings(&mut self, toolbar: bool) {
         let active = self.surface.is_some();
-        if self.scene.drawing() {
+        if self.scene.drawing() || self.scene.drag.is_some() {
             self.mouse(WM_LBUTTONUP, cursor())
         }
         unsafe {
@@ -176,6 +177,7 @@ impl App {
         unregister(self.hwnd, 0..COUNT);
         let options = settings::Options {
             toolbar,
+            layout: self.scene.layout,
             mode: self.scene.mode,
             favorites: self.scene.favorites,
             library: self.scene.library.clone(),
@@ -204,6 +206,7 @@ impl App {
             self.scene.sound = o.sound;
             self.sound = o.effect;
             self.scene.library = o.library;
+            self.scene.layout = o.layout;
             self.scene.mode = o.mode;
             self.scene.set_favorites(o.favorites);
             self.scene.ink_color = o.ink_color;
@@ -256,7 +259,7 @@ impl App {
         if self.scene.pass == enabled {
             return;
         }
-        if self.scene.drawing() {
+        if self.scene.drawing() || self.scene.drag.is_some() {
             self.mouse(WM_LBUTTONUP, cursor())
         }
         if !set_transparent(self.hwnd, enabled) {
@@ -349,6 +352,9 @@ impl App {
         }
     }
     pub fn popup(&mut self) {
+        if self.scene.drag.is_some() {
+            self.mouse(WM_LBUTTONUP, cursor());
+        }
         if let Some(action) = menu(
             self.hwnd,
             self.surface.is_some(),
@@ -382,13 +388,14 @@ impl App {
             }
         }
         let pos = cursor();
-        if self.scene.drawing() && !down(VK_LBUTTON) {
+        if (self.scene.drawing() || self.scene.drag.is_some()) && !down(VK_LBUTTON) {
             self.mouse(WM_LBUTTONUP, pos)
         }
         let surf = self.surface.as_mut().unwrap();
         let p = surf.local(pos);
         let s = &mut self.scene;
         if !s.drawing()
+            && s.drag.is_none()
             && (p.x < 0. || p.y < 0. || p.x >= surf.size.cx as f32 || p.y >= surf.size.cy as f32)
         {
             self.change_display(pos);
@@ -405,7 +412,14 @@ impl App {
         if self.dirty || p != s.pos {
             s.pos = p;
             if !s.pass {
-                arrow(!s.drawing() && hit(surf.size.cx as f32, surf.size.cy as f32, p).is_some());
+                let hovered = s.layout.hit(surf.size.cx as f32, surf.size.cy as f32, p);
+                if s.drag.is_some() || (!s.drawing() && hovered == Some(GRIP)) {
+                    unsafe {
+                        SetCursor(LoadCursorW(std::ptr::null_mut(), IDC_SIZEALL));
+                    }
+                } else {
+                    arrow(!s.drawing() && hovered.is_some());
+                }
             }
             if let Some(again) = surf.frame(self.hwnd, s) {
                 self.dirty = again

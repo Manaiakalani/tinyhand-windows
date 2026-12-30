@@ -180,10 +180,10 @@ pub unsafe fn handle(msg: u32, l: isize) -> bool {
                     return false;
                 };
                 let height = match row.kind {
-                    Kind::Header(_) => 50,
-                    Kind::Divider => 7,
+                    Kind::Header(_) => 52,
+                    Kind::Divider => 9,
                     _ if row.image.is_some() => 34,
-                    _ => 29,
+                    _ => 30,
                 };
                 item.itemHeight = (height as f32 * row.scale) as u32;
                 item.itemWidth = (248. * row.scale) as u32;
@@ -231,10 +231,10 @@ impl Row {
         fill(dc, rect(0, 0, w, h), theme::surface());
         match self.kind {
             Kind::Header(active) => {
-                logo(dc, u(29), u(11), (h - u(29)) / 2);
+                logo(dc, u(26), u(10), (h - u(26)) / 2);
                 label(
                     dc,
-                    rect(u(49), u(5), w - u(122), u(20)),
+                    rect(u(43), u(6), w - u(123), u(20)),
                     "TinyHand",
                     u(15),
                     true,
@@ -243,14 +243,14 @@ impl Row {
                 );
                 label(
                     dc,
-                    rect(u(49), u(24), w - u(122), u(18)),
+                    rect(u(43), u(25), w - u(123), u(18)),
                     &self.title,
                     u(12),
                     false,
                     theme::muted(),
                     false,
                 );
-                let badge = rect(w - u(69), (h - u(21)) / 2, u(57), u(21));
+                let badge = rect(w - u(71), (h - u(21)) / 2, u(57), u(21));
                 let tint = if active {
                     theme::selection()
                 } else {
@@ -270,7 +270,7 @@ impl Row {
                     },
                     true,
                 );
-                fill(dc, rect(u(12), h - 2, w - u(24), 1), theme::line());
+                fill(dc, rect(u(14), h - 2, w - u(28), 1), theme::line());
                 return;
             }
             Kind::Divider => {
@@ -280,21 +280,21 @@ impl Row {
             _ => {}
         }
         if selected {
-            rounded(dc, rect(u(5), 1, w - u(10), h - 2), u(7), bg, bg)
+            rounded(dc, rect(u(4), 1, w - u(8), h - 2), u(7), bg, bg)
         }
         // Windows paints its own black submenu arrow over the owner-drawn row.
         if theme::dark() && matches!(self.kind, Kind::Sub) {
             let side = u(14);
-            let tint = if selected { theme::accent() } else { 0x97969f };
+            let tint = if selected { theme::accent() } else { 0x92919c };
             rounded(
                 dc,
-                rect(w - u(18), (h - side) / 2, side, side),
+                rect(w - u(17), (h - side) / 2, side, side),
                 side / 2,
                 tint,
                 tint,
             );
         }
-        let icon = rect(u(9), 0, u(21), h);
+        let icon = rect(u(11), 0, u(23), h);
         if let Some(image) = &self.image {
             let side = u(23).max(1) as u32;
             if let Some(mut pix) = Pixmap::new(side, side) {
@@ -316,7 +316,7 @@ impl Row {
                     Transform::from_scale(s, s),
                     None,
                 );
-                bitmap(dc, u(8), (h - side as i32) / 2, &pix);
+                bitmap(dc, u(11), (h - side as i32) / 2, &pix);
             }
         } else {
             let glyph = if self.checked && self.icon == ' ' {
@@ -340,11 +340,15 @@ impl Row {
         }
         let hint = !self.hint.is_empty() && self.hint != "Off";
         let show_check = self.checked && (self.icon != ' ' || self.image.is_some());
-        let end = if show_check { u(30) } else { u(16) };
-        let reserved = if hint { u(89) } else { u(12) };
+        let end = if show_check || self.image.is_some() {
+            u(34)
+        } else {
+            u(14)
+        };
+        let reserved = if hint { u(94) } else { u(12) };
         label(
             dc,
-            rect(u(38), 0, w - u(38) - end - reserved, h),
+            rect(u(43), 0, w - u(43) - end - reserved, h),
             &self.title,
             u(13),
             self.checked,
@@ -365,7 +369,7 @@ impl Row {
         if show_check {
             label(
                 dc,
-                rect(w - u(27), 0, u(22), h),
+                rect(w - u(30), 0, u(20), h),
                 "\u{e73e}",
                 u(14),
                 false,

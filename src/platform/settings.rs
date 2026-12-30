@@ -26,6 +26,7 @@ use windows_sys::Win32::UI::Controls::Dialogs::*;
 #[derive(Clone)]
 pub struct Options {
     pub mode: Mode,
+    pub layout: Layout,
     pub toolbar: bool,
     pub favorites: crate::favorites::Favorites,
     pub library: Library,
@@ -232,12 +233,30 @@ impl Template {
             [342, 48, 94, 19],
             "&Reset toolbar",
         );
-        t.label(STRIP, [20, 74, 416, 49], "Toolbar preview");
+        t.label(STRIP, [20, 72, 416, 40], "Toolbar preview");
         for i in 0..8 {
             let x = 20 + ((i / 4) * 216) as u16;
-            let y = 134 + ((i % 4) * 30) as u16;
-            t.label(620 + i, [x, y, 22, 19], &(i + 1).to_string());
+            let y = 119 + ((i % 4) * 27) as u16;
+            t.item(
+                BUTTON,
+                620 + i,
+                WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+                [x, y, 25, 19],
+                &format!("Show slot {}", i + 1),
+            );
             t.combo(x + 26, y, 174, SLOT + i);
+        }
+        for (i, name) in ["Menu", "Sound", "Undo", "Redo", "Clear", "Hide"]
+            .iter()
+            .enumerate()
+        {
+            t.item(
+                BUTTON,
+                628 + i as i32,
+                WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+                [20 + i as u16 * 71, 231, 60, 19],
+                name,
+            );
         }
         t.label(FOOTER, [0, 261, 456, 1], "");
         t.label(NOTE, [20, 272, 255, 20], "");
@@ -363,6 +382,17 @@ impl Dialog {
         self.set_keys(o.shortcuts);
     }
     fn sync_pins(&self, o: &Options) {
+        for i in 0..14 {
+            unsafe {
+                SendDlgItemMessageW(
+                    self.0,
+                    620 + i,
+                    BM_SETCHECK,
+                    usize::from(o.layout.visible(i as usize)),
+                    0,
+                );
+            }
+        }
         for (i, &id) in o.favorites.0.iter().enumerate() {
             let selected = o
                 .library
@@ -481,6 +511,7 @@ impl Dialog {
             .map(|_| unsafe { SendDlgItemMessageW(self.0, STARTUP, BM_GETCHECK, 0, 0) == 1 });
         let mut options = Options {
             mode: Mode::ALL[get(THEME, Mode::ALL.len())?],
+            layout: old.layout,
             toolbar: old.toolbar,
             favorites: old.favorites,
             startup,
@@ -599,7 +630,19 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                         dialog.sync_pins(&*ptr);
                         1
                     }
+                    id @ 620..=633 => {
+                        let bit = 1 << (id - 620);
+                        if SendDlgItemMessageW(hwnd, id, BM_GETCHECK, 0, 0) == 1 {
+                            (*ptr).layout.hidden &= !bit;
+                        } else {
+                            (*ptr).layout.hidden |= bit;
+                        }
+                        InvalidateRect(GetDlgItem(hwnd, id), null(), 0);
+                        InvalidateRect(GetDlgItem(hwnd, STRIP), null(), 0);
+                        1
+                    }
                     DEFAULTS => {
+                        (*ptr).layout = Default::default();
                         (*ptr).favorites = Default::default();
                         dialog.sync_pins(&*ptr);
                         1

@@ -253,7 +253,7 @@ impl Theme {
                             &mut pix.as_mut(),
                             images,
                             o.favorites.0.iter().position(|&id| id == style),
-                            None,
+                            o.layout,
                             index(hwnd, SOUND) == 1,
                             [false, false],
                         );
@@ -265,16 +265,57 @@ impl Theme {
                         DeleteObject(clip);
                     }
                 }
-                620..=627 => {
-                    let side = u(27);
-                    let tile = rect((w - side) / 2, (h - side) / 2, side, side);
-                    rounded(dc, tile, u(8), theme::selection(), theme::selection());
-                    label(dc, tile, &title, u(14), true, theme::accent(), true)
+                620..=633 => {
+                    let checked = SendMessageW(child, BM_GETCHECK, 0, 0) == 1;
+                    let side = u(17);
+                    let tile = rect(u(1), (h - side) / 2, side, side);
+                    let edge = if active || hover || checked {
+                        theme::accent()
+                    } else {
+                        theme::muted()
+                    };
+                    rounded(
+                        dc,
+                        tile,
+                        u(4),
+                        if checked {
+                            theme::accent()
+                        } else {
+                            theme::surface()
+                        },
+                        edge,
+                    );
+                    if checked {
+                        label(dc, tile, "\u{e73e}", u(11), true, theme::surface(), true);
+                    }
+                    let text = if id < 628 {
+                        (id - 619).to_string()
+                    } else {
+                        title
+                    };
+                    label(
+                        dc,
+                        rect(u(25), 0, w - u(25), h),
+                        &text,
+                        u(14),
+                        true,
+                        if checked {
+                            theme::ink()
+                        } else {
+                            theme::muted()
+                        },
+                        false,
+                    );
+                    if active {
+                        DrawFocusRect(dc, &rect(0, 1, w, h - 2));
+                    }
                 }
                 PREVIEW => self.preview(dc, hwnd, area, o, s),
                 NOTE => {
                     let text = match self.tab.get() {
-                        TOOLBAR_TAB => "Choosing an already pinned hand swaps the two slots.",
+                        TOOLBAR_TAB => {
+                            "Drag the dotted grip to move the toolbar. Uncheck to hide buttons."
+                        }
                         POINTER_TAB => "Changes apply when you save.",
                         GENERAL_TAB => "Changes apply when you save.",
                         _ => "Toggle works even when the pointer is hidden.",

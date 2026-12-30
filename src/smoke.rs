@@ -16,7 +16,34 @@ fn child() {
         return;
     };
     assert!(env::var_os("LOCALAPPDATA").is_some());
-    run(Action::parse(&command));
+    if command == "test-drag" {
+        use windows_sys::Win32::Foundation::POINT;
+        let hwnd = unsafe { window() };
+        let mut app = App::new(hwnd);
+        app.act(Action::Show);
+        let surface = app.surface.as_ref().unwrap();
+        let (left, y, d) = app
+            .scene
+            .layout
+            .bar(surface.size.cx as f32, surface.size.cy as f32);
+        let origin = surface.origin;
+        let grip = POINT {
+            x: origin.x + (left + 0.3 * d).round() as i32,
+            y: origin.y + y.round() as i32,
+        };
+        app.mouse(WM_LBUTTONDOWN, grip);
+        assert!(app.scene.drag.is_some());
+        app.mouse(WM_MOUSEMOVE, origin);
+        app.mouse(WM_LBUTTONUP, origin);
+        assert!(app.scene.drag.is_none() && app.scene.strokes.is_empty());
+        assert_eq!(app.scene.layout.position[1], 0.);
+        app.shutdown();
+        unsafe {
+            DestroyWindow(hwnd);
+        }
+    } else {
+        run(Action::parse(&command));
+    }
 }
 
 fn until(mut ready: impl FnMut() -> bool) {
@@ -100,6 +127,13 @@ fn desktop() {
             );
             SendDlgItemMessageW(dialog(), 33, BM_CLICK, 0, 0);
             assert!(visible(610) && !visible(21));
+            SendDlgItemMessageW(
+                dialog(),
+                if command == IDOK { 629 } else { 628 },
+                BM_CLICK,
+                0,
+                0,
+            );
             let slot = GetDlgItem(dialog(), 610);
             SendMessageW(slot, CB_SETCURSEL, if command == IDOK { 4 } else { 2 }, 0);
             SendMessageW(
@@ -136,6 +170,7 @@ fn desktop() {
             dialog().is_null()
                 && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J"
                 && read()["theme"] == "dark"
+                && read()["toolbarHidden"] == 512
                 && read()["favorites"][0] == "robot"
                 && read()["favorites"][4] == "lavender"
                 && read()["inkThickness"] == 12
@@ -176,6 +211,11 @@ fn desktop() {
             .iter_mut()
             .all(|c| c.try_wait().unwrap().is_some())
     });
+    assert!(launch("test-drag").wait().unwrap().success());
+    let saved: Value =
+        serde_json::from_slice(&fs::read(dir.join("TinyHand/settings.json")).unwrap()).unwrap();
+    assert_eq!(saved["toolbarPosition"][1], 0.);
+    assert_eq!(saved["toolbarHidden"], 512);
     assert!(!state.exists());
     fs::remove_file(dir.join("TinyHand/settings.json")).unwrap();
     fs::remove_dir(dir.join("TinyHand")).unwrap();

@@ -14,9 +14,29 @@ impl App {
         let p = surf.local(p);
         let s = &mut self.scene;
         self.dirty = true;
+        let (w, h) = (surf.size.cx as f32, surf.size.cy as f32);
+        if let Some(offset) = s.drag {
+            s.layout.move_to(w, h, p - offset);
+            if msg == WM_LBUTTONUP {
+                s.drag = None;
+                unsafe {
+                    ReleaseCapture();
+                }
+                self.save();
+            }
+            return;
+        }
         if msg == WM_LBUTTONDOWN {
-            if let Some(i) = hit(surf.size.cx as f32, surf.size.cy as f32, p) {
+            if let Some(i) = s.layout.hit(w, h, p) {
                 match i {
+                    GRIP => {
+                        let (x, y, _) = s.layout.bar(w, h);
+                        s.drag = Some(p - tiny_skia::Point::from_xy(x, y));
+                        unsafe {
+                            SetCapture(self.hwnd);
+                            SetCursor(LoadCursorW(std::ptr::null_mut(), IDC_SIZEALL));
+                        }
+                    }
                     0..8 => self.act(Action::Slot(i)),
                     8 => self.popup(),
                     9 => self.act(Action::ToggleSound),

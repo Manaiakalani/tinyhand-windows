@@ -13,7 +13,9 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Action | Control |
 | --- | --- |
 | Toggle the overlay | Ctrl+Alt+H or click the tray icon |
-| Open Settings | Right-click the tray icon or open **…** and choose **Settings** |
+| Open Settings | Drag the six-dot grip on the left of the floating toolbar to move it. TinyHand remembers the position relative to the available space on each screen. The grip stays visible even if you hide all the buttons.
+
+Right-click the tray icon or open **…** and choose **Settings** |
 | Temporarily click through | Hold Space while the pointer has focus |
 | Toggle click-through | Ctrl+Alt+P |
 | Undo / redo a stroke | Ctrl+Z / Ctrl+Y or the curved toolbar arrows |
@@ -35,11 +37,13 @@ Open Settings from the tray menu. Use **Ctrl+Tab** to switch between pages.
 - **Pointer & ink** previews your hand or laser, ink color and stroke width. Adjust size and fade time here.
 - **General** controls appearance, tap sounds, Space behavior and startup. Choose **Follow Windows** (default), **Light** or **Dark** under **Theme**. Settings previews your selection immediately. Save to apply it to the floating toolbar and tray menu. Use **Play** to audition the selected sound.
 - **Shortcuts** groups five actions and eight toolbar pointers. Choose a modifier and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults.
-- **Toolbar** previews the eight pinned pointers. Choose a built-in hand, an imported PNG or the laser for each numbered slot. Choosing a pointer already pinned elsewhere swaps the slots. **Reset toolbar** restores the original eight.
+- **Toolbar** previews the eight pinned pointers. Choose a built-in hand, an imported PNG or the laser for each numbered slot. Choosing a pointer already pinned elsewhere swaps the slots. Uncheck a favorite or action to hide its button. Hidden favorites keep their assigned shortcuts. **Reset toolbar** restores the original eight, shows all buttons and returns the toolbar to the bottom center.
 
 **Save changes** applies all four pages together. **Cancel** discards the edits. Esc hides the overlay outside Settings.
 
 ### Pin a favorite
+
+Drag the six-dot grip on the left of the floating toolbar to move it. TinyHand remembers the position relative to the available space on each screen. The grip stays visible even if you hide all the buttons.
 
 Right-click the tray icon or open **…** on the overlay. Choose **Pin current pointer** and a slot to save the current selection immediately. **Pinned pointers** shows previews and the current keyboard shortcuts. **Customize toolbar…** opens the Toolbar page directly. Keys follow the slot, so the first key always selects the first favorite.
 

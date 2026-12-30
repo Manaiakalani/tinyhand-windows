@@ -40,19 +40,20 @@ pub fn strip(
     c: &mut PixmapMut,
     thumbs: &[Pixmap],
     active: Option<usize>,
-    hover: Option<usize>,
+    layout: Layout,
     sound: bool,
     history: [bool; 2],
 ) {
     // Fit the Settings preview at native resolution, independent of display DPI.
     let w = c.width() as f32;
     let h = c.height() as f32;
-    let d = (w / (BUTTONS + 3) as f32).min(h * 0.48);
-    let (left, y) = ((w - BUTTONS as f32 * d) / 2., h * 0.48);
+    let d = (w / (layout.units() + 2.)).min(h * 0.51);
+    let (left, y) = ((w - layout.units() * d) / 2., h * 0.48);
     StripState {
         dark: theme::dark(),
         active,
-        hover,
+        layout,
+        hover: None,
         sound,
         history,
     }
@@ -61,6 +62,7 @@ pub fn strip(
 
 #[derive(Copy, Clone, PartialEq)]
 struct StripState {
+    layout: Layout,
     dark: bool,
     active: Option<usize>,
     hover: Option<usize>,
@@ -72,13 +74,12 @@ pub(super) struct CachedStrip {
     pins: crate::favorites::Favorites,
     size: (u32, u32),
     pixels: Pixmap,
-    x: i32,
-    y: i32,
 }
 impl StripState {
     fn draw(self, c: &mut PixmapMut, thumbs: &[Pixmap], (left, y, d): (f32, f32, f32)) {
         let Self {
             dark: _,
+            layout,
             active,
             hover,
             sound,
@@ -91,7 +92,7 @@ impl StripState {
                 [
                     left - d * margin,
                     y - d * (0.5 + margin - dy),
-                    d * (BUTTONS as f32 + margin * 2.),
+                    d * (layout.units() + margin * 2.),
                     d * (1. + margin * 2.),
                 ],
                 d * (0.32 + margin),
@@ -110,18 +111,36 @@ impl StripState {
         }
         body(c, 0.128, 0., tone(0xdad4e8, 0x48484e), 255);
         body(c, 0.105, 0., tone(0xfefeff, 0x212125), 255);
-        for slot in [8., 10., 13.] {
-            let x = left + slot * d;
-            stroke(
-                c,
-                &[pt(x, y - 0.25 * d), pt(x, y + 0.25 * d)],
-                (d * 0.022).max(1.),
-                tone(0xe3dfec, 0x414147),
-                255,
-            );
+        let grip_color = if hover == Some(GRIP) {
+            theme::accent()
+        } else {
+            theme::muted()
+        };
+        for dx in [0.23, 0.38] {
+            for dy in [-0.16, 0., 0.16] {
+                dot(c, pt(left + dx * d, y + dy * d), d * 0.043, grip_color, 255);
+            }
         }
-        for i in 0..BUTTONS {
-            let x = left + (i as f32 + 0.5) * d;
+        let mut previous = None;
+        for (slot, i) in layout.buttons().enumerate() {
+            let edge = left + (HANDLE + slot as f32) * d;
+            let group = match i {
+                0..8 => 0,
+                8..10 => 1,
+                10..13 => 2,
+                _ => 3,
+            };
+            if previous.is_some_and(|g| g != group) {
+                stroke(
+                    c,
+                    &[pt(edge, y - 0.23 * d), pt(edge, y + 0.23 * d)],
+                    (d * 0.022).max(1.),
+                    theme::line(),
+                    255,
+                );
+            }
+            previous = Some(group);
+            let x = edge + d * 0.5;
             let at = |a: f32, b: f32| pt(x + a * d, y + b * d);
             let selected = active == Some(i);
             let hovered = hover == Some(i);
@@ -266,6 +285,10 @@ impl StripState {
 impl Scene {
     pub(super) fn toolbar(&mut self, c: &mut PixmapMut, hover: Option<usize>) {
         let state = StripState {
+            layout: Layout {
+                hidden: self.layout.hidden,
+                ..Default::default()
+            },
             dark: theme::dark(),
             active: self.favorites.0.iter().position(|&id| id == self.style),
             hover,
@@ -274,6 +297,9 @@ impl Scene {
         };
         let size = (c.width(), c.height());
         let pins = self.favorites;
+        let (left, cy, d) = self.layout.bar(size.0 as f32, size.1 as f32);
+        let x = (left - d * 0.4).round() as i32;
+        let y = (cy - d).round() as i32;
         // Most frames move the pointer without changing any toolbar control.
         // Composite a small cached strip instead of rasterizing all the icons.
         if self
@@ -281,33 +307,26 @@ impl Scene {
             .as_ref()
             .is_none_or(|old| old.size != size || old.state != state || old.pins != pins)
         {
-            let (left, cy, d) = bar(size.0 as f32, size.1 as f32);
-            let x = (left - d * 0.4).floor() as i32;
-            let y = (cy - d).floor() as i32;
             let Some(mut pixels) = Pixmap::new(
-                (d * (BUTTONS as f32 + 1.)).ceil() as u32,
+                (d * (self.layout.units() + 1.)).ceil() as u32,
                 (d * 2.).ceil() as u32,
             ) else {
                 return;
             };
-            state.draw(
-                &mut pixels.as_mut(),
-                &self.thumbs,
-                (left - x as f32, cy - y as f32, d),
-            );
+            state.draw(&mut pixels.as_mut(), &self.thumbs, (d * 0.4, d, d));
             self.toolbar_cache = Some(CachedStrip {
                 state,
                 pins,
                 size,
                 pixels,
-                x,
-                y,
             });
         }
         if let Some(layer) = &self.toolbar_cache {
+            self.cache.toolbar =
+                IntRect::from_xywh(x, y, layer.pixels.width(), layer.pixels.height());
             c.draw_pixmap(
-                layer.x,
-                layer.y,
+                x,
+                y,
                 layer.pixels.as_ref(),
                 &PixmapPaint::default(),
                 Transform::identity(),
@@ -323,12 +342,107 @@ pub(super) fn laser(c: &mut PixmapMut, p: Point, r: f32) {
     dot(c, p, r, 0xff2718, 255);
     dot(c, p, r * 0.48, 0xffebe0, 255)
 }
-pub(super) fn bar(w: f32, h: f32) -> (f32, f32, f32) {
-    let d = (h / 22.).clamp(38., 76.).min(w / (BUTTONS + 1) as f32);
-    (w / 2. - BUTTONS as f32 * 0.5 * d, h - d, d)
+
+pub const GRIP: usize = BUTTONS;
+const HANDLE: f32 = 0.61;
+
+// Store fractions of the available travel, so resizing never strands the grip.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Layout {
+    pub hidden: u16,
+    pub position: [f32; 2],
 }
-pub fn hit(w: f32, h: f32, p: Point) -> Option<usize> {
-    let (left, y, d) = bar(w, h);
-    let i = (p.x - left) / d;
-    ((p.y - y).abs() < d * 0.625 && (0.0..BUTTONS as f32).contains(&i)).then_some(i as usize)
+impl Default for Layout {
+    fn default() -> Self {
+        Self {
+            hidden: 0,
+            position: [0.5, 1.],
+        }
+    }
+}
+impl Layout {
+    pub fn visible(self, id: usize) -> bool {
+        self.hidden & (1 << id) == 0
+    }
+    fn buttons(self) -> impl Iterator<Item = usize> {
+        (0..BUTTONS).filter(move |&id| self.visible(id))
+    }
+    fn units(self) -> f32 {
+        HANDLE + self.buttons().count() as f32
+    }
+    fn travel(self, w: f32, h: f32) -> (f32, f32, f32) {
+        let d = (h / 27.)
+            .clamp(32., 62.)
+            .min(w / (self.units() + 1.))
+            .min(h / 2.);
+        (
+            (w - (self.units() + 1.) * d).max(0.),
+            (h - 2. * d).max(0.),
+            d,
+        )
+    }
+    pub fn bar(self, w: f32, h: f32) -> (f32, f32, f32) {
+        let (dx, dy, d) = self.travel(w, h);
+        (
+            d * 0.5 + dx * self.position[0],
+            d + dy * self.position[1],
+            d,
+        )
+    }
+    pub fn move_to(&mut self, w: f32, h: f32, p: Point) {
+        let (dx, dy, d) = self.travel(w, h);
+        if dx > 0. {
+            self.position[0] = ((p.x - d * 0.5) / dx).clamp(0., 1.);
+        }
+        if dy > 0. {
+            self.position[1] = ((p.y - d) / dy).clamp(0., 1.);
+        }
+    }
+    pub fn hit(self, w: f32, h: f32, p: Point) -> Option<usize> {
+        let (left, y, d) = self.bar(w, h);
+        let x = (p.x - left) / d;
+        if (p.y - y).abs() > d * 0.63 || !(-0.13..self.units() + 0.13).contains(&x) {
+            return None;
+        }
+        if x < HANDLE || x >= self.units() {
+            return Some(GRIP);
+        }
+        self.buttons().nth((x - HANDLE) as usize)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn condensed_buttons_keep_ids_and_grip() {
+        let mut layout = Layout {
+            hidden: 0b101,
+            ..Default::default()
+        };
+        let (left, y, d) = layout.bar(1920., 1080.);
+        let hit = |x| layout.hit(1920., 1080., Point::from_xy(left + d * x, y));
+        assert_eq!(hit(0.3), Some(GRIP));
+        assert_eq!(hit(HANDLE + 0.5), Some(1));
+        assert_eq!(hit(HANDLE + 1.5), Some(3));
+        assert_eq!(hit(HANDLE + 11.5), Some(13));
+        assert_eq!(hit(HANDLE + 12.5), None);
+        layout.hidden = 0x3fff;
+        let (x, y, d) = layout.bar(1920., 1080.);
+        assert_eq!(
+            layout.hit(1920., 1080., Point::from_xy(x + d * 0.3, y)),
+            Some(GRIP)
+        );
+    }
+    #[test]
+    fn drag_clamps_and_rescales() {
+        let mut layout = Layout::default();
+        layout.move_to(1920., 1080., Point::from_xy(9999., -4.));
+        assert_eq!(layout.position, [1., 0.]);
+        for (w, h) in [(320., 240.), (1920., 1080.), (3840., 2160.)] {
+            let (x, y, d) = layout.bar(w, h);
+            assert!(x >= 0. && x + layout.units() * d < w && y >= d);
+            assert_eq!(layout.hit(w, h, Point::from_xy(x + 0.3 * d, y)), Some(GRIP));
+        }
+    }
 }

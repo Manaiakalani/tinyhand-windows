@@ -8,8 +8,8 @@ pub use hand::Hand;
 pub use ink::{Ink, Mods};
 use std::time::Instant;
 use tiny_skia::*;
-use toolbar::{bar, laser};
-pub use toolbar::{hit, strip, thumbnail};
+use toolbar::laser;
+pub use toolbar::{GRIP, Layout, strip, thumbnail};
 
 // Windows layered windows take premultiplied BGRA. Keep the canvas in that format.
 fn paint(rgb: u32, a: u8) -> Paint<'static> {
@@ -58,6 +58,8 @@ pub struct Scene {
     pub library: crate::custom::Library,
     pub ink_color: Option<u32>,
     pub thickness: u8,
+    pub layout: Layout,
+    pub drag: Option<Point>,
     pub mode: crate::theme::Mode,
     pub favorites: crate::favorites::Favorites,
     pub thumbs: Vec<Pixmap>,
@@ -81,6 +83,8 @@ impl Scene {
             library: Default::default(),
             ink_color: None,
             thickness: 0,
+            layout: Default::default(),
+            drag: None,
             mode: Default::default(),
             favorites: Default::default(),
             thumbs: PINNED
@@ -165,7 +169,13 @@ impl Scene {
             self.grip = goal
         }
         self.grip += (goal - self.grip) * 0.09;
-        let hover = if self.pass { None } else { hit(w, h, p) };
+        let hover = if self.pass {
+            None
+        } else if self.drag.is_some() {
+            Some(GRIP)
+        } else {
+            self.layout.hit(w, h, p)
+        };
         if hover.is_none() || self.drawing() {
             if let Some(hand) = &self.hand {
                 let dy = h * 1.12 - p.y;
@@ -236,7 +246,10 @@ mod tests {
         scene.render(&mut pix.as_mut());
         assert_eq!(pix.pixel(0, 0).unwrap().alpha(), 1);
         assert!(pix.pixel(330, 174).unwrap().alpha() > 120);
-        assert_eq!(hit(900., 600., Point::from_xy(203., 562.)), Some(0));
+        assert_eq!(
+            Layout::default().hit(900., 600., Point::from_xy(250., 568.)),
+            Some(0)
+        );
         if std::env::var_os("TINYHAND_PREVIEW").is_some() {
             for px in pix.data_mut().as_chunks_mut::<4>().0 {
                 px.swap(0, 2)

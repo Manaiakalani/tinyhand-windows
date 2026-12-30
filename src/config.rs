@@ -89,6 +89,8 @@ impl Config {
             "inkColor":s.ink_color.map(|c|format!("#{c:06X}")),
             "inkThickness":s.thickness,
             "theme":s.mode.id(),
+            "toolbarHidden":s.layout.hidden,
+            "toolbarPosition":s.layout.position,
             "favorites":s.favorites.ids(&s.library),
             "soundOn": s.sound,
             "effect": SOUNDS[sound].0,
@@ -129,6 +131,12 @@ impl Config {
 }
 pub fn decode(v: Value) -> (Scene, usize) {
     let mut scene = Scene::new(STYLES.iter().position(|s| v["style"] == s.id).unwrap_or(0));
+    scene.layout.hidden = v["toolbarHidden"].as_u64().unwrap_or_default() as u16 & 0x3fff;
+    for (i, coord) in scene.layout.position.iter_mut().enumerate() {
+        if let Some(f) = v["toolbarPosition"][i].as_f64() {
+            *coord = f.clamp(0., 1.) as f32;
+        }
+    }
     scene.mode = crate::theme::Mode::ALL
         .into_iter()
         .find(|m| v["theme"] == m.id())
@@ -180,6 +188,8 @@ mod tests {
         scene.ink_color = Some(0x013579);
         scene.thickness = 14;
         assert_eq!(scene.mode, crate::theme::Mode::System);
+        scene.layout.hidden = 1025;
+        scene.layout.position = [0.27, 0.13];
         scene.mode = crate::theme::Mode::Dark;
         let mut favorites = scene.favorites;
         favorites.pin(3, 17);
@@ -187,6 +197,7 @@ mod tests {
         config.save(&scene, sound, false).unwrap();
         let (saved, _) = config.load().unwrap();
         assert!(!saved.sound);
+        assert_eq!(saved.layout, scene.layout);
         assert_eq!(saved.mode, scene.mode);
         assert_eq!(saved.favorites, favorites);
         assert_eq!((saved.ink_color, saved.thickness), (Some(0x013579), 14));
