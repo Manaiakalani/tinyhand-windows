@@ -8,8 +8,8 @@ pub use hand::Hand;
 pub use ink::{Ink, Mods};
 use std::time::Instant;
 use tiny_skia::*;
-pub use toolbar::hit;
 use toolbar::{bar, laser};
+pub use toolbar::{hit, strip, thumbnail};
 
 // Windows layered windows take premultiplied BGRA. Keep the canvas in that format.
 fn paint(rgb: u32, a: u8) -> Paint<'static> {
@@ -53,11 +53,13 @@ fn stroke(c: &mut PixmapMut, pts: &[Point], width: f32, color: u32, a: u8) {
 
 pub struct Scene {
     cache: Cache,
+    toolbar_cache: Option<toolbar::CachedStrip>,
     pub hand: Option<Hand>,
     pub library: crate::custom::Library,
     pub ink_color: Option<u32>,
     pub thickness: u8,
-    pub thumbs: Vec<Option<Hand>>,
+    pub favorites: crate::favorites::Favorites,
+    pub thumbs: Vec<Pixmap>,
     pub strokes: Vec<Ink>,
     pub redo: Vec<Ink>,
     pub pass: bool,
@@ -73,11 +75,16 @@ impl Scene {
     pub fn new(style: usize) -> Self {
         Self {
             cache: Cache::default(),
+            toolbar_cache: None,
             hand: Hand::load(style),
             library: Default::default(),
             ink_color: None,
             thickness: 0,
-            thumbs: PINNED.iter().map(|&id| Hand::load(id)).collect(),
+            favorites: Default::default(),
+            thumbs: PINNED
+                .iter()
+                .map(|&id| thumbnail(id, &Default::default()))
+                .collect(),
             strokes: vec![],
             redo: vec![],
             pass: false,
@@ -89,6 +96,14 @@ impl Scene {
             style,
             sound: true,
         }
+    }
+    pub fn set_favorites(&mut self, favorites: crate::favorites::Favorites) {
+        for (i, &id) in favorites.0.iter().enumerate() {
+            if self.favorites.0[i] != id {
+                self.thumbs[i] = thumbnail(id, &self.library);
+            }
+        }
+        self.favorites = favorites;
     }
     pub fn select(&mut self, index: usize) -> Result<(), String> {
         let hand = if index < STYLES.len() {
@@ -168,7 +183,7 @@ impl Scene {
             animate |= self.press > 0.005;
         }
         if !self.pass {
-            self.toolbar(c, w, h, hover);
+            self.toolbar(c, hover);
         }
         animate
     }

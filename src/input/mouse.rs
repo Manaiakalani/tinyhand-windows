@@ -1,5 +1,5 @@
 use super::mods;
-use crate::{actions::Action, app::App, catalog::*, render::*};
+use crate::{actions::Action, app::App, render::*};
 
 use windows_sys::Win32::{
     Foundation::POINT,
@@ -17,7 +17,7 @@ impl App {
         if msg == WM_LBUTTONDOWN {
             if let Some(i) = hit(surf.size.cx as f32, surf.size.cy as f32, p) {
                 match i {
-                    0..8 => self.act(Action::Style(PINNED[i])),
+                    0..8 => self.act(Action::Slot(i)),
                     8 => self.popup(),
                     9 => self.act(Action::ToggleSound),
                     10 => self.act(Action::Undo),

@@ -32,14 +32,14 @@ pub const ACTIONS: [Action; COUNT] = [
     Action::Clear,
     Action::Undo,
     Action::Redo,
-    Action::Style(PINNED[0]),
-    Action::Style(PINNED[1]),
-    Action::Style(PINNED[2]),
-    Action::Style(PINNED[3]),
-    Action::Style(PINNED[4]),
-    Action::Style(PINNED[5]),
-    Action::Style(PINNED[6]),
-    Action::Style(PINNED[7]),
+    Action::Slot(0),
+    Action::Slot(1),
+    Action::Slot(2),
+    Action::Slot(3),
+    Action::Slot(4),
+    Action::Slot(5),
+    Action::Slot(6),
+    Action::Slot(7),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -6,6 +6,9 @@ pub const TIMES: [f32; 3] = [3., 10., 0.];
 pub enum Action {
     Startup,
     Settings,
+    Toolbar,
+    Slot(usize),
+    Pin(usize),
     Pass,
     Undo,
     Redo,
@@ -31,6 +34,7 @@ impl Action {
         Some(match arg {
             "--startup" => Startup,
             "settings" => Settings,
+            "toolbar" => Toolbar,
             "clickthrough" => Pass,
             "undo" => Undo,
             "redo" => Redo,
@@ -61,6 +65,9 @@ impl Action {
         match self {
             Startup => 34,
             Settings => 30,
+            Toolbar => 35,
+            Slot(i) => 40 + i,
+            Pin(i) => 50 + i,
             Pass => 31,
             Undo => 32,
             Redo => 33,
@@ -82,6 +89,9 @@ impl Action {
         Some(match id {
             34 => Startup,
             30 => Settings,
+            35 => Toolbar,
+            40..=47 => Slot(id - 40),
+            50..=57 => Pin(id - 50),
             31 => Pass,
             32 => Undo,
             33 => Redo,

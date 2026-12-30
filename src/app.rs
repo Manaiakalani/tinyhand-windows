@@ -160,7 +160,7 @@ impl App {
     pub fn shortcuts(&self) -> Shortcuts {
         self.config.shortcuts
     }
-    fn settings(&mut self) {
+    fn settings(&mut self, toolbar: bool) {
         let active = self.surface.is_some();
         if self.scene.drawing() {
             self.mouse(WM_LBUTTONUP, cursor())
@@ -174,6 +174,8 @@ impl App {
         }
         unregister(self.hwnd, 0..COUNT);
         let options = settings::Options {
+            toolbar,
+            favorites: self.scene.favorites,
             library: self.scene.library.clone(),
             ink_color: self.scene.ink_color,
             thickness: self.scene.thickness,
@@ -200,6 +202,7 @@ impl App {
             self.scene.sound = o.sound;
             self.sound = o.effect;
             self.scene.library = o.library;
+            self.scene.set_favorites(o.favorites);
             self.scene.ink_color = o.ink_color;
             self.scene.thickness = o.thickness;
             if self.scene.style != o.style
@@ -277,7 +280,13 @@ impl App {
         use Action::*;
         match action {
             Startup => {}
-            Settings => self.settings(),
+            Settings | Toolbar => self.settings(action == Toolbar),
+            Slot(i) => return self.act(Style(self.scene.favorites.0[i])),
+            Pin(i) => {
+                let mut pins = self.scene.favorites;
+                pins.pin(i, self.scene.style);
+                self.scene.set_favorites(pins);
+            }
             Pass => {
                 if self.surface.is_none() {
                     self.show()

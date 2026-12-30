@@ -35,33 +35,12 @@ pub fn menu(
 ) -> Option<Action> {
     unsafe {
         arrow(true);
-        let root = CreatePopupMenu();
-        let item = |m, id: Action, label: &str, check: bool| {
-            AppendMenuW(
-                m,
-                if (id == Action::Undo && scene.strokes.is_empty())
-                    || (id == Action::Redo && scene.redo.is_empty())
-                {
-                    MF_GRAYED
-                } else if check {
-                    MF_CHECKED
-                } else {
-                    MF_STRING
-                },
-                id.id(),
-                wide(&match keys.hint(id).as_str() {
-                    "" | "Off" => label.to_owned(),
-                    key => format!("{label}\t{key}"),
-                })
-                .as_ptr(),
-            );
-        };
-        let sub = |label: &str| {
-            let m = CreatePopupMenu();
-            AppendMenuW(root, MF_POPUP, m as usize, wide(label).as_ptr());
-            m
-        };
-        item(
+
+        let p = cursor();
+        let ui = popup::Menu::new(hwnd, keys);
+        let root = ui.root;
+        ui.heading(scene.library.name(scene.style), active);
+        ui.item(
             root,
             Action::Toggle,
             if active {
@@ -69,50 +48,99 @@ pub fn menu(
             } else {
                 "Show pointer"
             },
+            '\u{e7b3}',
             false,
         );
         if active {
-            item(root, Action::Pass, "Click-through", scene.pass);
-            item(root, Action::Undo, "Undo stroke", false);
-            item(root, Action::Redo, "Redo stroke", false);
+            ui.item(root, Action::Pass, "Click-through", '\u{e7c9}', scene.pass);
         }
-        item(root, Action::Settings, "Settings…", false);
-        AppendMenuW(root, MF_SEPARATOR, 0, null());
-        let styles = sub("Pointer");
+        ui.divider();
+        let favorites = ui.sub("Pinned pointers", '\u{e735}');
+        let pin = ui.sub("Pin current pointer", '\u{e718}');
+        for (slot, &id) in scene.favorites.0.iter().enumerate() {
+            let name = scene.library.name(id);
+            ui.favorite(
+                favorites,
+                Action::Slot(slot),
+                name,
+                &scene.thumbs[slot],
+                scene.style == id,
+            );
+            ui.favorite(
+                pin,
+                Action::Pin(slot),
+                &format!("{}   {name}", slot + 1),
+                &scene.thumbs[slot],
+                scene.style == id,
+            );
+        }
+        let styles = ui.sub("All pointers", '\u{e80a}');
         for (i, s) in STYLES.iter().enumerate() {
-            item(styles, Action::Style(i), s.name, scene.style == i)
+            ui.item(styles, Action::Style(i), s.name, ' ', scene.style == i);
         }
         if !scene.library.items.is_empty() {
-            let custom = sub("Custom hands");
+            let custom = ui.sub("Custom hands", '\u{e8b9}');
             for hand in &scene.library.items {
-                item(
+                ui.item(
                     custom,
                     Action::Style(hand.index()),
-                    &hand.name.replace('&', "&&"),
+                    &hand.name,
+                    ' ',
                     scene.style == hand.index(),
                 );
             }
         }
-        let sizes = sub("Size");
+        ui.item(
+            root,
+            Action::Toolbar,
+            "Customize toolbar…",
+            '\u{e90e}',
+            false,
+        );
+        ui.divider();
+        let sizes = ui.sub("Pointer size", '\u{e740}');
         for (i, name) in ["Small", "Medium", "Large"].iter().enumerate() {
-            item(sizes, Action::Size(i), name, scene.size == SIZES[i])
+            ui.item(sizes, Action::Size(i), name, ' ', scene.size == SIZES[i])
         }
-        let times = sub("Fade ink");
+        let times = ui.sub("Fade ink", '\u{e823}');
         for (i, name) in ["After 3 seconds", "After 10 seconds", "Keep until cleared"]
             .iter()
             .enumerate()
         {
-            item(times, Action::Fade(i), name, scene.fade == TIMES[i])
+            ui.item(times, Action::Fade(i), name, ' ', scene.fade == TIMES[i])
         }
-        item(root, Action::ToggleSound, "Tap sound", scene.sound);
-        let sounds = sub("Sound effect");
+        ui.item(
+            root,
+            Action::ToggleSound,
+            "Tap sound",
+            if scene.sound { '\u{e767}' } else { '\u{e74f}' },
+            scene.sound,
+        );
+        let sounds = ui.sub("Sound effect", '\u{e8d6}');
         for (i, (name, _)) in SOUNDS.iter().enumerate() {
-            item(sounds, Action::Effect(i), name, i == sound)
+            let mut title = name.to_string();
+            title[..1].make_ascii_uppercase();
+            ui.item(sounds, Action::Effect(i), &title, ' ', i == sound)
         }
-        item(root, Action::Clear, "Clear ink", false);
-        AppendMenuW(root, MF_SEPARATOR, 0, null());
-        item(root, Action::Quit, "Quit TinyHand", false);
-        let p = cursor();
+        if active {
+            ui.divider();
+            ui.edit(
+                Action::Undo,
+                "Undo stroke",
+                '\u{e7a7}',
+                !scene.strokes.is_empty(),
+            );
+            ui.edit(
+                Action::Redo,
+                "Redo stroke",
+                '\u{e7a6}',
+                !scene.redo.is_empty(),
+            );
+            ui.item(root, Action::Clear, "Clear ink", '\u{e74d}', false);
+        }
+        ui.divider();
+        ui.item(root, Action::Settings, "Settings…", '\u{e713}', false);
+        ui.item(root, Action::Quit, "Quit TinyHand", '\u{e7e8}', false);
         SetForegroundWindow(hwnd);
         let id = TrackPopupMenu(
             root,
@@ -124,7 +152,6 @@ pub fn menu(
             null(),
         );
         PostMessageW(hwnd, WM_NULL, 0, 0);
-        DestroyMenu(root);
         Action::decode(id as usize)
     }
 }

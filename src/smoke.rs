@@ -89,6 +89,19 @@ fn desktop() {
         }
         until(|| visible(21) && !visible(10) && !visible(200));
         unsafe {
+            SendDlgItemMessageW(dialog(), 33, BM_CLICK, 0, 0);
+            assert!(visible(610) && !visible(21));
+            let slot = GetDlgItem(dialog(), 610);
+            SendMessageW(slot, CB_SETCURSEL, if command == IDOK { 4 } else { 2 }, 0);
+            SendMessageW(
+                dialog(),
+                WM_COMMAND,
+                610 | ((CBN_SELCHANGE as usize) << 16),
+                slot as isize,
+            );
+            if command == IDOK {
+                assert_eq!(SendDlgItemMessageW(dialog(), 614, CB_GETCURSEL, 0, 0), 0);
+            }
             SendDlgItemMessageW(dialog(), 32, BM_CLICK, 0, 0);
             assert!(visible(200) && !visible(21));
             SendDlgItemMessageW(dialog(), 200, CB_SETCURSEL, letter, 0);
@@ -113,10 +126,16 @@ fn desktop() {
         until(|| {
             dialog().is_null()
                 && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J"
+                && read()["favorites"][0] == "robot"
+                && read()["favorites"][4] == "lavender"
                 && read()["inkThickness"] == 12
                 && read()["inkColor"] == "#2F86F0"
         });
     }
+    unsafe {
+        PostMessageW(hwnd, WM_HOTKEY, 6, 0);
+    }
+    until(|| read()["style"] == "robot" && read()["active"] == true);
     for (command, active, pass) in [
         ("on", true, false),
         ("style/laser", true, false),

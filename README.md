@@ -35,8 +35,13 @@ Open Settings from the tray menu. Use **Ctrl+Tab** to switch between pages.
 - **Pointer & ink** previews your hand or laser, ink color and stroke width. Adjust size and fade time here.
 - **General** controls tap sounds, Space behavior and startup. Use **Play** to audition the selected sound.
 - **Shortcuts** groups five actions and eight toolbar pointers. Choose a modifier and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults.
+- **Toolbar** previews the eight pinned pointers. Choose a built-in hand, an imported PNG or the laser for each numbered slot. Choosing a pointer already pinned elsewhere swaps the slots. **Reset toolbar** restores the original eight.
 
-**Save changes** applies all three pages together. **Cancel** discards the edits. Esc hides the overlay outside Settings.
+**Save changes** applies all four pages together. **Cancel** discards the edits. Esc hides the overlay outside Settings.
+
+### Pin a favorite
+
+Right-click the tray icon or open **…** on the overlay. Choose **Pin current pointer** and a slot to save the current selection immediately. **Pinned pointers** shows previews and the current keyboard shortcuts. **Customize toolbar…** opens the Toolbar page directly. Keys follow the slot, so the first key always selects the first favorite.
 
 Click-through keeps the pointer and ink visible and hides the toolbar. Clicks reach the window underneath. Press the click-through shortcut again or use the tray menu to resume drawing. Undo and redo are local to the focused overlay, so they remain available to other apps.
 
@@ -70,7 +75,7 @@ Pass a command directly to the executable. Subsequent invocations send commands 
 
 Use `style/custom-1` for the first imported slot. The styles in `state.json` include the IDs of saved hands.
 
-Also supported are `settings`, `clickthrough` (toggle), `undo`, `redo`, `toggle`, `sound/on`, and `sound/toggle`. The same commands accept a `tinyhand://` prefix as a command-line argument. Windows URL protocol registration is not automatic.
+Also supported are `settings`, `toolbar`, `clickthrough` (toggle), `undo`, `redo`, `toggle`, `sound/on`, and `sound/toggle`. The same commands accept a `tinyhand://` prefix as a command-line argument. Windows URL protocol registration is not automatic.
 
 Settings live in `%LOCALAPPDATA%\TinyHand\settings.json`. While running, the adjacent `state.json` lists the PID, active state, click-through state, shortcuts, selected style, sound status and available styles.
 
@@ -108,7 +113,7 @@ The registry test uses a private test key outside the Windows startup locations.
 
 ## Port status
 
-This first Windows version uses a layered window, a software renderer and a native tray menu. Custom hand creation, customizable toolbar pins, shadows and automatic updates remain macOS-only. The Windows binary is unsigned.
+This first Windows version uses a layered window, a software renderer and a native tray menu. Custom hand creation, shadows and automatic updates remain macOS-only. The Windows binary is unsigned.
 
 ## License
 

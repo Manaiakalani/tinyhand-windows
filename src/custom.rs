@@ -82,6 +82,13 @@ impl Library {
         items.sort_by_key(|item| item.slot);
         Self { folder, items }
     }
+    pub fn name(&self, id: usize) -> &str {
+        STYLES
+            .get(id)
+            .map(|s| s.name)
+            .or_else(|| self.get(id).map(|c| c.name.as_str()))
+            .unwrap_or("Unavailable")
+    }
     pub fn get(&self, index: usize) -> Option<&Custom> {
         self.items.iter().find(|s| s.index() == index)
     }

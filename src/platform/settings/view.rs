@@ -2,22 +2,19 @@
 //! keyboard navigation, dropdown lists, accessibility names and commands.
 use super::*;
 use std::cell::{Cell, RefCell};
-use tiny_skia::{Color, FilterQuality, Pixmap, PixmapPaint, Transform};
+use tiny_skia::{Color, Pixmap};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, IsWindowEnabled, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 
-const INK: u32 = 0x261e35;
-const MUTED: u32 = 0x726b80;
-const VIOLET: u32 = 0x7144ce;
-const LINE: u32 = 0xe5e1ec;
-const WHITE: u32 = 0xffffff;
+use crate::platform::paint::*;
 const LEAVE: u32 = 0x02a3;
 
 #[derive(Default)]
 pub(super) struct Theme {
     tab: Cell<i32>,
     hover: Cell<HWND>,
+    strip: RefCell<Option<(crate::favorites::Favorites, Vec<Pixmap>)>>,
     sample: RefCell<Option<(SampleKey, Pixmap)>>,
 }
 #[derive(PartialEq)]
@@ -35,13 +32,14 @@ fn section(id: i32) -> i32 {
         STYLE | SIZE_ID | COLOR | PICK | IMPORT | THICKNESS | FADE | 300..=399 => POINTER_TAB,
         SOUND | SPACE | EFFECT | STARTUP | LISTEN | 400..=499 => GENERAL_TAB,
         RESET | 100..=299 | 500..=599 => KEYS_TAB,
+        600..=699 => TOOLBAR_TAB,
         _ => 0,
     }
 }
 fn combo(id: i32) -> bool {
     matches!(
         id,
-        STYLE | SIZE_ID | COLOR | THICKNESS | FADE | SOUND | SPACE | EFFECT | 100..=299
+        STYLE | SIZE_ID | COLOR | THICKNESS | FADE | SOUND | SPACE | EFFECT | 100..=299 | SLOT..=617
     )
 }
 fn children(hwnd: HWND, mut f: impl FnMut(HWND, i32)) {
@@ -54,11 +52,11 @@ fn children(hwnd: HWND, mut f: impl FnMut(HWND, i32)) {
         }
     }
 }
-pub(super) fn init(hwnd: HWND, theme: &Theme) {
+pub(super) fn init(hwnd: HWND, theme: &Theme, toolbar: bool) {
     let scale = scale(hwnd);
     children(hwnd, |child, id| unsafe {
         if combo(id) {
-            let height = if id >= 100 { 30. } else { 36. };
+            let height = if (100..300).contains(&id) { 30. } else { 36. };
             SendMessageW(
                 child,
                 CB_SETITEMHEIGHT,
@@ -69,7 +67,7 @@ pub(super) fn init(hwnd: HWND, theme: &Theme) {
         // The dialog and every child are destroyed before the stack-owned theme.
         SetWindowSubclass(child, Some(control), 1, theme as *const Theme as usize);
     });
-    page(hwnd, POINTER_TAB)
+    page(hwnd, if toolbar { TOOLBAR_TAB } else { POINTER_TAB })
 }
 pub(super) fn page(hwnd: HWND, page: i32) {
     unsafe {
@@ -80,7 +78,7 @@ pub(super) fn page(hwnd: HWND, page: i32) {
         (*state).theme.tab.set(page);
         SendMessageW(hwnd, WM_SETREDRAW, 0, 0);
         children(hwnd, |child, id| {
-            if (POINTER_TAB..=KEYS_TAB).contains(&id) {
+            if (POINTER_TAB..=TOOLBAR_TAB).contains(&id) {
                 SendMessageW(child, BM_SETCHECK, usize::from(id == page), 0);
             }
             let group = section(id);
@@ -105,123 +103,6 @@ pub(super) fn refresh(hwnd: HWND) {
         }
     }
 }
-fn scale(hwnd: HWND) -> f32 {
-    unsafe { windows_sys::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96) as f32 / 96. }
-}
-fn rgb(hex: u32) -> u32 {
-    hex.swap_bytes() >> 8
-}
-fn rect(x: i32, y: i32, w: i32, h: i32) -> RECT {
-    RECT {
-        left: x,
-        top: y,
-        right: x + w,
-        bottom: y + h,
-    }
-}
-fn fill(dc: HDC, r: RECT, color: u32) {
-    unsafe {
-        SetDCBrushColor(dc, rgb(color));
-        FillRect(dc, &r, GetStockObject(DC_BRUSH));
-    }
-}
-fn rounded(dc: HDC, r: RECT, radius: i32, bg: u32, border: u32) {
-    unsafe {
-        SelectObject(dc, GetStockObject(DC_BRUSH));
-        SelectObject(dc, GetStockObject(DC_PEN));
-        SetDCBrushColor(dc, rgb(bg));
-        SetDCPenColor(dc, rgb(border));
-        RoundRect(dc, r.left, r.top, r.right, r.bottom, radius * 2, radius * 2);
-    }
-}
-fn label(dc: HDC, r: RECT, value: &str, px: i32, bold: bool, fg: u32, center: bool) {
-    unsafe {
-        let font = CreateFontW(
-            -px,
-            0,
-            0,
-            0,
-            if bold { 600 } else { 400 },
-            0,
-            0,
-            0,
-            1,
-            0,
-            0,
-            5,
-            0,
-            w!("Segoe UI"),
-        );
-        let previous = SelectObject(dc, font);
-        SetTextColor(dc, rgb(fg));
-        SetBkMode(dc, TRANSPARENT as i32);
-        let flags = DT_SINGLELINE
-            | DT_VCENTER
-            | DT_END_ELLIPSIS
-            | DT_NOPREFIX
-            | if center { DT_CENTER } else { DT_LEFT };
-        let mut box_rect = r;
-        DrawTextW(dc, wide(value).as_ptr(), -1, &mut box_rect, flags);
-        SelectObject(dc, previous);
-        DeleteObject(font);
-    }
-}
-fn bitmap(dc: HDC, x: i32, y: i32, pix: &Pixmap) {
-    let (w, h) = (pix.width() as i32, pix.height() as i32);
-    let info = BITMAPINFO {
-        bmiHeader: BITMAPINFOHEADER {
-            biSize: size_of::<BITMAPINFOHEADER>() as u32,
-            biWidth: w,
-            biHeight: -h,
-            biPlanes: 1,
-            biBitCount: 32,
-            ..Default::default()
-        },
-        ..Default::default()
-    };
-    unsafe {
-        StretchDIBits(
-            dc,
-            x,
-            y,
-            w,
-            h,
-            0,
-            0,
-            w,
-            h,
-            pix.data().as_ptr().cast(),
-            &info,
-            DIB_RGB_COLORS,
-            SRCCOPY,
-        );
-    }
-}
-fn logo(dc: HDC, d: i32, y: i32) {
-    if let (Some(mut pix), Ok(mut logo)) = (
-        Pixmap::new(d as u32, d as u32),
-        Pixmap::decode_png(include_bytes!("../../../.github/logo.png")),
-    ) {
-        for p in logo.data_mut().as_chunks_mut::<4>().0 {
-            p.swap(0, 2);
-        }
-        pix.fill(Color::WHITE);
-        let s = d as f32 / logo.width() as f32;
-        pix.draw_pixmap(
-            0,
-            0,
-            logo.as_ref(),
-            &PixmapPaint {
-                quality: FilterQuality::Bilinear,
-                ..Default::default()
-            },
-            Transform::from_scale(s, s),
-            None,
-        );
-        bitmap(dc, 0, y, &pix);
-    }
-}
-
 fn index(hwnd: HWND, id: i32) -> usize {
     unsafe { SendDlgItemMessageW(hwnd, id, CB_GETCURSEL, 0, 0).max(0) as usize }
 }
@@ -315,7 +196,7 @@ impl Theme {
             fill(dc, area, WHITE);
             match id {
                 BRAND => {
-                    logo(dc, u(34), (h - u(34)) / 2);
+                    logo(dc, u(34), 0, (h - u(34)) / 2);
                     label(
                         dc,
                         rect(u(45), 0, w - u(45), h),
@@ -327,16 +208,65 @@ impl Theme {
                     )
                 }
                 SEPARATOR | FOOTER | 421..=423 => fill(dc, rect(0, 0, w, 1), LINE),
+                STRIP => {
+                    let mut saved = self.strip.borrow_mut();
+                    if saved.as_ref().is_none_or(|(pins, _)| *pins != o.favorites) {
+                        *saved = Some((
+                            o.favorites,
+                            o.favorites
+                                .0
+                                .iter()
+                                .map(|&id| thumbnail(id, &o.library))
+                                .collect(),
+                        ));
+                    }
+                    if let Some((_, images)) = saved.as_ref() {
+                        let Some(mut pix) = Pixmap::new(w as u32, h as u32) else {
+                            return;
+                        };
+                        pix.fill(Color::from_rgba8(252, 241, 244, 255));
+                        let selected = index(hwnd, STYLE);
+                        let style = if selected < STYLES.len() {
+                            selected
+                        } else {
+                            o.library
+                                .items
+                                .get(selected - STYLES.len())
+                                .map_or(0, |c| c.index())
+                        };
+                        strip(
+                            &mut pix.as_mut(),
+                            images,
+                            o.favorites.0.iter().position(|&id| id == style),
+                            None,
+                            index(hwnd, SOUND) == 1,
+                            [false, false],
+                        );
+                        let checkpoint = SaveDC(dc);
+                        let clip = CreateRoundRectRgn(0, 0, w + 1, h + 1, u(24), u(24));
+                        ExtSelectClipRgn(dc, clip, RGN_AND);
+                        bitmap(dc, 0, 0, &pix);
+                        RestoreDC(dc, checkpoint);
+                        DeleteObject(clip);
+                    }
+                }
+                620..=627 => {
+                    let side = u(27);
+                    let tile = rect((w - side) / 2, (h - side) / 2, side, side);
+                    rounded(dc, tile, u(8), 0xeee7ff, 0xeee7ff);
+                    label(dc, tile, &title, u(14), true, VIOLET, true)
+                }
                 PREVIEW => self.preview(dc, hwnd, area, o, s),
                 NOTE => {
                     let text = match self.tab.get() {
+                        TOOLBAR_TAB => "Choosing an already pinned hand swaps the two slots.",
                         POINTER_TAB => "Changes apply when you save.",
                         GENERAL_TAB => "Changes apply when you save.",
                         _ => "Toggle works even when the pointer is hidden.",
                     };
                     label(dc, area, text, u(13), false, MUTED, false);
                 }
-                400 | 500 | 501 => label(dc, area, &title, u(21), true, INK, false),
+                400 | 500 | 501 | 602 => label(dc, area, &title, u(21), true, INK, false),
                 411..=413 | 530 | 531 => label(dc, area, &title, u(13), false, MUTED, false),
                 510..=522 => label(dc, area, &title, u(13), false, INK, false),
                 301..=305 | 401..=403 => label(dc, area, &title, u(14), true, INK, false),
@@ -380,7 +310,7 @@ impl Theme {
                     }
                 }
                 _ if combo(id) => {
-                    let small = id >= 100;
+                    let small = (100..300).contains(&id);
                     let open = SendMessageW(child, CB_GETDROPPEDSTATE, 0, 0) != 0;
                     rounded(
                         dc,
@@ -426,7 +356,7 @@ impl Theme {
                     }
                 }
                 _ => {
-                    let tab = (POINTER_TAB..=KEYS_TAB).contains(&id);
+                    let tab = (POINTER_TAB..=TOOLBAR_TAB).contains(&id);
                     let selected = self.tab.get() == id;
                     let pressed = SendMessageW(child, BM_GETSTATE, 0, 0) & BST_PUSHED as isize != 0;
                     let (bg, border, fg) = if id == IDOK {
@@ -505,13 +435,13 @@ unsafe extern "system" fn control(
                 let step = if crate::input::down(
                     windows_sys::Win32::UI::Input::KeyboardAndMouse::VK_SHIFT,
                 ) {
-                    2
+                    3
                 } else {
                     1
                 };
                 page(
                     GetParent(child),
-                    POINTER_TAB + (theme.tab.get() - POINTER_TAB + step) % 3,
+                    POINTER_TAB + (theme.tab.get() - POINTER_TAB + step) % 4,
                 );
                 0
             }

@@ -153,6 +153,37 @@ impl Hand {
             wrist: last as f32,
         })
     }
+    pub(super) fn icon(&self, c: &mut PixmapMut) {
+        // Center the visible artwork rather than anchoring the tile to
+        // the fingertip. Very wide imports stay inside their hit target.
+        let head = &self.head;
+        let w = head.width() as f32;
+        let h = head.height() as f32;
+        let side = c.width() as f32;
+        let (sn, cs) = 0.23_f32.sin_cos();
+        let scale = side / (cs * w + sn * h).max(cs * h + sn * w);
+        let a = cs * scale;
+        let b = sn * scale;
+        let transform = Transform::from_row(
+            a,
+            -b,
+            b,
+            a,
+            (side - a * w - b * h) / 2.,
+            (side + b * w - a * h) / 2.,
+        );
+        c.draw_pixmap(
+            0,
+            0,
+            head.as_ref(),
+            &PixmapPaint {
+                quality: FilterQuality::Bilinear,
+                ..Default::default()
+            },
+            transform,
+            None,
+        )
+    }
     pub(super) fn draw(
         &self,
         c: &mut PixmapMut,

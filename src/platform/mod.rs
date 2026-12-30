@@ -28,3 +28,6 @@ pub use tray::*;
 pub use window::*;
 
 pub mod startup;
+
+mod paint;
+mod popup;

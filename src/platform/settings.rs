@@ -2,6 +2,10 @@
 //! for focus, tab order, DPI scaling, keyboard navigation and cancellation.
 use super::*;
 mod view;
+const TOOLBAR_TAB: i32 = 33;
+const STRIP: i32 = 600;
+const DEFAULTS: i32 = 601;
+const SLOT: i32 = 610;
 const POINTER_TAB: i32 = 30;
 const GENERAL_TAB: i32 = 31;
 const KEYS_TAB: i32 = 32;
@@ -19,6 +23,8 @@ use windows_sys::Win32::UI::Controls::Dialogs::*;
 
 #[derive(Clone)]
 pub struct Options {
+    pub toolbar: bool,
+    pub favorites: crate::favorites::Favorites,
     pub library: Library,
     pub startup: Option<bool>,
     pub ink_color: Option<u32>,
@@ -113,9 +119,10 @@ impl Template {
         t.0.extend(wide("Segoe UI"));
         t.label(BRAND, [19, 8, 126, 23], "TinyHand");
         for (id, x, width, title) in [
-            (POINTER_TAB, 192, 91, "&Pointer && ink"),
-            (GENERAL_TAB, 288, 66, "&General"),
-            (KEYS_TAB, 359, 77, "&Shortcuts"),
+            (POINTER_TAB, 134, 86, "&Pointer && ink"),
+            (GENERAL_TAB, 224, 62, "&General"),
+            (KEYS_TAB, 290, 72, "&Shortcuts"),
+            (TOOLBAR_TAB, 366, 70, "Tool&bar"),
         ] {
             let group = if id == POINTER_TAB {
                 WS_GROUP | WS_TABSTOP
@@ -212,6 +219,21 @@ impl Template {
             "&Reset shortcuts",
         );
 
+        t.label(602, [20, 49, 211, 18], "Pinned pointers");
+        t.item(
+            BUTTON,
+            DEFAULTS,
+            WS_TABSTOP,
+            [342, 48, 94, 19],
+            "&Reset toolbar",
+        );
+        t.label(STRIP, [20, 74, 416, 49], "Toolbar preview");
+        for i in 0..8 {
+            let x = 20 + ((i / 4) * 216) as u16;
+            let y = 134 + ((i % 4) * 30) as u16;
+            t.label(620 + i, [x, y, 22, 19], &(i + 1).to_string());
+            t.combo(x + 26, y, 174, SLOT + i);
+        }
         t.label(FOOTER, [0, 261, 456, 1], "");
         t.label(NOTE, [20, 272, 255, 20], "");
         t.item(BUTTON, IDCANCEL, WS_TABSTOP, [288, 272, 62, 20], "Cancel");
@@ -272,6 +294,19 @@ impl Dialog {
             ),
             selected,
         );
+        for i in 0..8 {
+            self.fill(
+                SLOT + i,
+                STYLES.iter().map(|s| s.name.to_string()).chain(
+                    o.library
+                        .items
+                        .iter()
+                        .map(|s| format!("Custom - {}", s.name)),
+                ),
+                0,
+            );
+        }
+        self.sync_pins(o);
         self.colors(o.ink_color);
         self.fill(
             THICKNESS,
@@ -320,6 +355,28 @@ impl Dialog {
             self.fill(LETTER + i, KEYS.iter().map(|k| (*k as char).to_string()), 0);
         }
         self.set_keys(o.shortcuts);
+    }
+    fn sync_pins(&self, o: &Options) {
+        for (i, &id) in o.favorites.0.iter().enumerate() {
+            let selected = o
+                .library
+                .items
+                .iter()
+                .position(|s| s.index() == id)
+                .map_or(id, |j| STYLES.len() + j);
+            self.select(SLOT + i as i32, selected);
+            let name = o.library.name(id).replace('&', "&&");
+            unsafe {
+                SetDlgItemTextW(
+                    self.0,
+                    515 + i as i32,
+                    wide(&format!("{}  {}", i + 1, name)).as_ptr(),
+                );
+            }
+        }
+        unsafe {
+            InvalidateRect(GetDlgItem(self.0, STRIP), null(), 0);
+        }
     }
     fn set_keys(&self, keys: Shortcuts) {
         for (i, b) in keys.0.iter().enumerate() {
@@ -417,6 +474,8 @@ impl Dialog {
             .startup
             .map(|_| unsafe { SendDlgItemMessageW(self.0, STARTUP, BM_GETCHECK, 0, 0) == 1 });
         let mut options = Options {
+            toolbar: old.toolbar,
+            favorites: old.favorites,
             startup,
             library: old.library.clone(),
             ink_color: self.color(old.ink_color),
@@ -467,7 +526,7 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, l);
                 let session = &*(l as *const Session);
                 dialog.init(&session.options);
-                view::init(hwnd, &session.theme);
+                view::init(hwnd, &session.theme, session.options.toolbar);
                 1
             }
             WM_COMMAND => {
@@ -477,8 +536,27 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                 }
                 let ptr = &raw mut (*state).options;
                 match (w & 0xffff) as i32 {
-                    page @ POINTER_TAB..=KEYS_TAB => {
+                    page @ POINTER_TAB..=TOOLBAR_TAB => {
                         view::page(hwnd, page);
+                        1
+                    }
+                    id @ SLOT..=617 if (w >> 16) as u32 == CBN_SELCHANGE => {
+                        let selected = SendDlgItemMessageW(hwnd, id, CB_GETCURSEL, 0, 0) as usize;
+                        let library = &(*ptr).library;
+                        let style = if selected < STYLES.len() {
+                            selected
+                        } else if let Some(c) = library.items.get(selected - STYLES.len()) {
+                            c.index()
+                        } else {
+                            return 0;
+                        };
+                        (*ptr).favorites.pin((id - SLOT) as usize, style);
+                        dialog.sync_pins(&*ptr);
+                        1
+                    }
+                    DEFAULTS => {
+                        (*ptr).favorites = Default::default();
+                        dialog.sync_pins(&*ptr);
                         1
                     }
                     LISTEN => {
@@ -515,6 +593,15 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                                         0,
                                         label.as_ptr() as isize,
                                     );
+                                    for id in SLOT..SLOT + 8 {
+                                        SendDlgItemMessageW(
+                                            hwnd,
+                                            id,
+                                            CB_ADDSTRING,
+                                            0,
+                                            label.as_ptr() as isize,
+                                        );
+                                    }
                                     dialog.select(STYLE, index as usize);
                                     view::refresh(hwnd);
                                 }

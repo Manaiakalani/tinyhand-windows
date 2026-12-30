@@ -1,5 +1,5 @@
 mod mouse;
-use crate::{actions::Action, catalog::PINNED, render::Mods};
+use crate::{actions::Action, render::Mods};
 use windows_sys::Win32::{Foundation::HWND, UI::Input::KeyboardAndMouse::*};
 mod hotkeys;
 pub use hotkeys::*;

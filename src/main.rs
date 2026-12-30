@@ -5,6 +5,7 @@ mod catalog;
 mod config;
 mod custom;
 mod displays;
+mod favorites;
 mod input;
 mod platform;
 mod render;

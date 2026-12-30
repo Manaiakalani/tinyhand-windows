@@ -70,8 +70,13 @@ impl Config {
             .and_then(|s| s.strip_prefix("custom-"))
             .and_then(|s| s.parse::<usize>().ok())
             .filter(|s| (1..=crate::custom::LIMIT).contains(s));
+        let favorite_ids = v["favorites"].clone();
         let (mut scene, sound) = decode(v);
         scene.library = self.library();
+        scene.set_favorites(crate::favorites::Favorites::load(
+            &favorite_ids,
+            &scene.library,
+        ));
         if let Some(index) = slot {
             let _ = scene.select(STYLES.len() + index - 1);
         }
@@ -83,6 +88,7 @@ impl Config {
             "style": if let Some(custom)=s.library.get(s.style){custom.id()}else{STYLES[s.style].id.to_string()},
             "inkColor":s.ink_color.map(|c|format!("#{c:06X}")),
             "inkThickness":s.thickness,
+            "favorites":s.favorites.ids(&s.library),
             "soundOn": s.sound,
             "effect": SOUNDS[sound].0,
             "size": s.size,
@@ -168,9 +174,13 @@ mod tests {
         scene.sound = false;
         scene.ink_color = Some(0x013579);
         scene.thickness = 14;
+        let mut favorites = scene.favorites;
+        favorites.pin(3, 17);
+        scene.set_favorites(favorites);
         config.save(&scene, sound, false).unwrap();
         let (saved, _) = config.load().unwrap();
         assert!(!saved.sound);
+        assert_eq!(saved.favorites, favorites);
         assert_eq!((saved.ink_color, saved.thickness), (Some(0x013579), 14));
         let state: Value =
             serde_json::from_slice(&fs::read(dir.join("state.json")).unwrap()).unwrap();

@@ -29,6 +29,7 @@ pub fn arrow(show: bool) {
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isize {
     unsafe {
         match msg {
+            WM_DRAWITEM | WM_MEASUREITEM if w == 0 && popup::handle(msg, l) => 1,
             m if m == WM_APP + 3 => {
                 PostMessageW(hwnd, TRAY, w, l);
                 0
