@@ -1,6 +1,16 @@
 //! Standard Win32 dialog in dialog units, using the system dialog manager
 //! for focus, tab order, DPI scaling, keyboard navigation and cancellation.
 use super::*;
+mod view;
+const POINTER_TAB: i32 = 30;
+const GENERAL_TAB: i32 = 31;
+const KEYS_TAB: i32 = 32;
+const PREVIEW: i32 = 300;
+const LISTEN: i32 = 22;
+const BRAND: i32 = 40;
+const SEPARATOR: i32 = 41;
+const FOOTER: i32 = 42;
+const NOTE: i32 = 43;
 use crate::input::{Binding, COUNT, KEYS, MODS, NAMES, Shortcuts, unregister};
 
 use crate::custom::Library;
@@ -66,8 +76,8 @@ impl Template {
         self.0.extend(wide(text));
         self.0.push(0);
     }
-    fn label(&mut self, x: u16, y: u16, width: u16, text: &str) {
-        self.item(STATIC, -1, 0, [x, y + 2, width, 11], text)
+    fn label(&mut self, id: i32, rect: [u16; 4], text: &str) {
+        self.item(STATIC, id, 0, rect, text)
     }
     fn combo(&mut self, x: u16, y: u16, width: u16, id: i32) {
         self.item(
@@ -89,8 +99,8 @@ impl Template {
             0,
             0,
             0,
-            424,
-            342,
+            456,
+            304,
             0,
             0,
         ]);
@@ -101,76 +111,117 @@ impl Template {
         }));
         t.0.push(9);
         t.0.extend(wide("Segoe UI"));
+        t.label(BRAND, [19, 8, 126, 23], "TinyHand");
+        for (id, x, width, title) in [
+            (POINTER_TAB, 192, 91, "&Pointer && ink"),
+            (GENERAL_TAB, 288, 66, "&General"),
+            (KEYS_TAB, 359, 77, "&Shortcuts"),
+        ] {
+            let group = if id == POINTER_TAB {
+                WS_GROUP | WS_TABSTOP
+            } else {
+                0
+            };
+            t.item(
+                BUTTON,
+                id,
+                group | (BS_AUTORADIOBUTTON | BS_PUSHLIKE) as u32,
+                [x, 9, width, 21],
+                title,
+            );
+        }
+        t.item(STATIC, SEPARATOR, WS_GROUP, [0, 38, 456, 1], "");
+        t.label(PREVIEW, [20, 51, 416, 96], "Live preview");
+        t.label(301, [20, 158, 125, 12], "Pointer st&yle");
+        t.combo(20, 174, 135, STYLE);
         t.item(
             BUTTON,
-            -1,
-            BS_GROUPBOX as u32,
-            [10, 7, 404, 113],
-            "Pointer, ink and startup",
+            IMPORT,
+            WS_TABSTOP,
+            [161, 174, 68, 19],
+            "&Import PNG",
         );
-        t.label(20, 21, 57, "&Pointer");
-        t.combo(78, 21, 78, STYLE);
-        t.item(BUTTON, IMPORT, WS_TABSTOP, [159, 20, 43, 15], "&Import...");
-        t.label(20, 81, 57, "Ink &color");
-        t.combo(78, 81, 78, COLOR);
-        t.item(BUTTON, PICK, WS_TABSTOP, [159, 80, 43, 15], "Pic&k...");
+        t.label(302, [244, 158, 192, 12], "Si&ze");
+        t.combo(244, 174, 192, SIZE_ID);
+        t.label(303, [20, 208, 130, 12], "Ink &color");
+        t.combo(20, 224, 135, COLOR);
+        t.item(BUTTON, PICK, WS_TABSTOP, [161, 224, 68, 19], "Pic&k color");
+        t.label(304, [244, 208, 78, 12], "&Thickness");
+        t.combo(244, 224, 76, THICKNESS);
+        t.label(305, [333, 208, 103, 12], "&Fade ink");
+        t.combo(333, 224, 103, FADE);
+
+        t.label(400, [20, 51, 416, 18], "General");
+        t.label(401, [20, 83, 200, 13], "&Tap sound");
+        t.label(
+            411,
+            [20, 97, 200, 13],
+            "Play a sound when you tap the screen.",
+        );
+        t.combo(286, 86, 150, SOUND);
+        t.label(421, [20, 119, 416, 1], "");
+        t.label(402, [20, 130, 200, 13], "Sound &effect");
+        t.label(
+            412,
+            [20, 144, 220, 13],
+            "Listen to the selected sound before saving.",
+        );
+        t.combo(286, 133, 89, EFFECT);
+        t.item(BUTTON, LISTEN, WS_TABSTOP, [381, 133, 55, 19], "&Play");
+        t.label(422, [20, 166, 416, 1], "");
+        t.label(403, [20, 177, 240, 13], "Hold S&pace");
+        t.label(
+            413,
+            [20, 191, 267, 13],
+            "Let clicks reach the app under the pointer.",
+        );
+        t.combo(286, 180, 150, SPACE);
+        t.label(423, [20, 213, 416, 1], "");
         t.item(
             BUTTON,
             STARTUP,
             WS_TABSTOP | BS_AUTOCHECKBOX as u32,
-            [20, 100, 375, 13],
+            [20, 224, 416, 21],
             "&Launch TinyHand in the tray when I sign in to Windows",
         );
-        for (x, y, label, id) in [
-            (220, 81, "&Thickness", THICKNESS),
-            (220, 21, "Si&ze", SIZE_ID),
-            (20, 41, "&Fade ink", FADE),
-            (220, 41, "&Tap sound", SOUND),
-            (20, 61, "Hold S&pace", SPACE),
-            (220, 61, "&Effect", EFFECT),
-        ] {
-            t.label(x, y, 57, label);
-            t.combo(x + 58, y, 123, id);
-        }
-        t.item(
-            BUTTON,
-            -1,
-            BS_GROUPBOX as u32,
-            [10, 125, 404, 179],
-            "Keyboard shortcuts",
-        );
+
+        t.label(500, [20, 51, 190, 17], "Actions");
+        t.label(501, [237, 51, 196, 17], "Toolbar pointers");
         for (i, name) in NAMES.iter().enumerate() {
             let (x, y) = if i < 5 {
-                (20, 139 + 19 * i as u16)
+                (20, 78 + 22 * i as u16)
             } else {
-                (220, 139 + 19 * (i - 5) as u16)
+                (237, 78 + 22 * (i - 5) as u16)
             };
             let label = if i < 5 {
                 name.to_string()
             } else {
                 format!("{}  {}", i - 4, STYLES[PINNED[i - 5]].name)
             };
-            t.label(x, y, 70, &label);
-            t.combo(x + 70, y, 74, MODIFIER + i as i32);
-            t.combo(x + 148, y, 33, LETTER + i as i32);
+            t.label(510 + i as i32, [x, y, 80, 16], &label);
+            t.combo(x + 81, y, 76, MODIFIER + i as i32);
+            t.combo(x + 161, y, 38, LETTER + i as i32);
         }
-        t.label(20, 239, 178, "Choose Off to disable a shortcut.");
-        t.label(20, 253, 178, "Esc always hides the pointer.");
+        t.label(530, [20, 195, 203, 13], "Choose Off to disable a shortcut.");
+        t.label(531, [20, 209, 203, 13], "Esc always hides the pointer.");
         t.item(
             BUTTON,
             RESET,
             WS_TABSTOP,
-            [20, 273, 104, 17],
+            [20, 230, 98, 18],
             "&Reset shortcuts",
         );
+
+        t.label(FOOTER, [0, 261, 456, 1], "");
+        t.label(NOTE, [20, 272, 255, 20], "");
+        t.item(BUTTON, IDCANCEL, WS_TABSTOP, [288, 272, 62, 20], "Cancel");
         t.item(
             BUTTON,
             IDOK,
             WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
-            [276, 314, 65, 18],
-            "&Save",
+            [357, 272, 79, 20],
+            "&Save changes",
         );
-        t.item(BUTTON, IDCANCEL, WS_TABSTOP, [348, 314, 65, 18], "Cancel");
         t.0.push(0);
         t.0.as_chunks::<2>()
             .0
@@ -178,6 +229,10 @@ impl Template {
             .map(|pair| pair[0] as u32 | ((pair[1] as u32) << 16))
             .collect()
     }
+}
+struct Session {
+    options: Options,
+    theme: view::Theme,
 }
 struct Dialog(HWND);
 impl Dialog {
@@ -250,13 +305,21 @@ impl Dialog {
             o.fade,
         );
         self.fill(SOUND, ["Muted", "On"], usize::from(o.sound));
-        self.fill(EFFECT, SOUNDS.iter().map(|s| s.0), o.effect);
+        self.fill(
+            EFFECT,
+            SOUNDS.iter().map(|s| {
+                let mut name = s.0.to_string();
+                name[..1].make_ascii_uppercase();
+                name
+            }),
+            o.effect,
+        );
         self.fill(SPACE, ["Off", "Click through"], usize::from(o.hold_space));
         for i in 0..COUNT as i32 {
             self.fill(MODIFIER + i, MODS.iter().map(|m| m.0), 0);
             self.fill(LETTER + i, KEYS.iter().map(|k| (*k as char).to_string()), 0);
         }
-        self.set_keys(o.shortcuts)
+        self.set_keys(o.shortcuts);
     }
     fn set_keys(&self, keys: Shortcuts) {
         for (i, b) in keys.0.iter().enumerate() {
@@ -345,7 +408,10 @@ impl Dialog {
                 key: KEYS[get(LETTER + i as i32, KEYS.len())?],
             };
         }
-        shortcuts.validate()?;
+        if let Err(message) = shortcuts.validate() {
+            view::page(self.0, KEYS_TAB);
+            return Err(message);
+        }
         let selected = get(STYLE, STYLES.len() + old.library.items.len())?;
         let startup = old
             .startup
@@ -370,6 +436,7 @@ impl Dialog {
         let errors = shortcuts.register(self.0, 0..COUNT);
         unregister(self.0, 0..COUNT);
         if !errors.is_empty() {
+            view::page(self.0, KEYS_TAB);
             return Err(format!(
                 "Windows couldn't register {}. Choose another shortcut or select Off.",
                 errors.join(", ")
@@ -393,88 +460,109 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
     let dialog = Dialog(hwnd);
     unsafe {
         match msg {
+            WM_CTLCOLORDLG | WM_CTLCOLORSTATIC | WM_CTLCOLORBTN => {
+                GetStockObject(WHITE_BRUSH) as isize
+            }
             WM_INITDIALOG => {
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, l);
-                dialog.init(&*(l as *const Options));
+                let session = &*(l as *const Session);
+                dialog.init(&session.options);
+                view::init(hwnd, &session.theme);
                 1
             }
-            WM_COMMAND => match (w & 0xffff) as i32 {
-                PICK => {
-                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Options;
-                    if !ptr.is_null()
-                        && let Some(rgb) = dialog.pick((*ptr).ink_color)
-                    {
-                        (*ptr).ink_color = Some(rgb);
-                        dialog.colors(Some(rgb));
-                    }
-                    1
+            WM_COMMAND => {
+                let state = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Session;
+                if state.is_null() {
+                    return 0;
                 }
-                IMPORT => {
-                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Options;
-                    if ptr.is_null() {
-                        return 0;
+                let ptr = &raw mut (*state).options;
+                match (w & 0xffff) as i32 {
+                    page @ POINTER_TAB..=KEYS_TAB => {
+                        view::page(hwnd, page);
+                        1
                     }
-                    let result = dialog.import().and_then(|path| {
-                        if let Some(path) = path {
-                            (*ptr).library.stage(&path)?;
-                            if let Some(item) = (*ptr).library.items.last() {
-                                let label = wide(&format!("Custom - {}", item.name));
-                                let index = SendDlgItemMessageW(
-                                    hwnd,
-                                    STYLE,
-                                    CB_ADDSTRING,
-                                    0,
-                                    label.as_ptr() as isize,
-                                );
-                                dialog.select(STYLE, index as usize);
-                            }
+                    LISTEN => {
+                        let index = SendDlgItemMessageW(hwnd, EFFECT, CB_GETCURSEL, 0, 0) as usize;
+                        if index < SOUNDS.len() {
+                            play(index);
                         }
-                        Ok(())
-                    });
-                    if let Err(e) = result {
-                        MessageBoxW(hwnd, wide(&e).as_ptr(), w!("Import hand"), MB_ICONWARNING);
+                        1
                     }
-                    1
-                }
-                RESET => {
-                    dialog.set_keys(Shortcuts::default());
-                    1
-                }
-                IDCANCEL => {
-                    EndDialog(hwnd, 0);
-                    1
-                }
-                IDOK => {
-                    let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Options;
-                    if ptr.is_null() {
-                        return 0;
+                    STYLE | SIZE_ID | THICKNESS | FADE | COLOR
+                        if (w >> 16) as u32 == CBN_SELCHANGE =>
+                    {
+                        view::refresh(hwnd);
+                        1
                     }
-                    match dialog.read(&*ptr) {
-                        Ok(result) => {
-                            let ptr = GetWindowLongPtrW(hwnd, GWLP_USERDATA) as *mut Options;
-                            if !ptr.is_null() {
+                    PICK => {
+                        if let Some(rgb) = dialog.pick((*ptr).ink_color) {
+                            (*ptr).ink_color = Some(rgb);
+                            dialog.colors(Some(rgb));
+                            view::refresh(hwnd);
+                        }
+                        1
+                    }
+                    IMPORT => {
+                        let result = dialog.import().and_then(|path| {
+                            if let Some(path) = path {
+                                (*ptr).library.stage(&path)?;
+                                if let Some(item) = (*ptr).library.items.last() {
+                                    let label = wide(&format!("Custom - {}", item.name));
+                                    let index = SendDlgItemMessageW(
+                                        hwnd,
+                                        STYLE,
+                                        CB_ADDSTRING,
+                                        0,
+                                        label.as_ptr() as isize,
+                                    );
+                                    dialog.select(STYLE, index as usize);
+                                    view::refresh(hwnd);
+                                }
+                            }
+                            Ok(())
+                        });
+                        if let Err(e) = result {
+                            MessageBoxW(hwnd, wide(&e).as_ptr(), w!("Import hand"), MB_ICONWARNING);
+                        }
+                        1
+                    }
+                    RESET => {
+                        dialog.set_keys(Shortcuts::default());
+                        1
+                    }
+                    IDCANCEL => {
+                        EndDialog(hwnd, 0);
+                        1
+                    }
+                    IDOK => {
+                        match dialog.read(&*ptr) {
+                            Ok(result) => {
                                 *ptr = result;
                                 EndDialog(hwnd, 1);
                             }
+                            Err(e) => {
+                                MessageBoxW(
+                                    hwnd,
+                                    wide(&e).as_ptr(),
+                                    w!("TinyHand Settings"),
+                                    MB_ICONWARNING,
+                                );
+                            }
                         }
-                        Err(e) => {
-                            MessageBoxW(
-                                hwnd,
-                                wide(&e).as_ptr(),
-                                w!("TinyHand Settings"),
-                                MB_ICONWARNING,
-                            );
-                        }
+                        1
                     }
-                    1
+                    _ => 0,
                 }
-                _ => 0,
-            },
+            }
             _ => 0,
         }
     }
 }
-pub fn open(hwnd: HWND, mut options: Options) -> Option<Options> {
+pub fn open(hwnd: HWND, options: Options) -> Option<Options> {
+    let mut session = Session {
+        options,
+        theme: view::Theme::default(),
+    };
     let template = Template::build();
     // DialogBox is synchronous. The stack value and template outlive every callback.
     let result = unsafe {
@@ -483,11 +571,11 @@ pub fn open(hwnd: HWND, mut options: Options) -> Option<Options> {
             template.as_ptr().cast(),
             hwnd,
             Some(callback),
-            (&mut options as *mut Options) as isize,
+            (&mut session as *mut Session) as isize,
         )
     };
     if result < 0 {
         crate::ShowError::display("Could not open TinyHand Settings.")
     }
-    (result == 1).then_some(options)
+    (result == 1).then_some(session.options)
 }

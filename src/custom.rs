@@ -23,6 +23,9 @@ impl Custom {
         format!("custom-{}", self.slot)
     }
     pub fn hand(&self) -> Result<Hand, String> {
+        if let Some(bytes) = &self.pending {
+            return Hand::custom(bytes).ok_or_else(|| "Could not preview PNG.".to_owned());
+        }
         let bytes = read_png(&self.path)?;
         Hand::custom(&bytes).ok_or_else(|| format!("{} is not a usable pointer PNG.", self.name))
     }

@@ -30,7 +30,13 @@ The overlay captures mouse clicks on the current monitor. The overlay follows th
 
 ## Settings and history
 
-Settings lets you change the hand, size, ink lifetime, tap sound, Space behavior and 13 shortcuts. Pick a modifier combination and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults in the dialog. **Save** applies changes immediately. **Cancel** discards them. Esc always hides the overlay outside Settings.
+Open Settings from the tray menu. Use **Ctrl+Tab** to switch between pages.
+
+- **Pointer & ink** previews your hand or laser, ink color and stroke width. Adjust size and fade time here.
+- **General** controls tap sounds, Space behavior and startup. Use **Play** to audition the selected sound.
+- **Shortcuts** groups five actions and eight toolbar pointers. Choose a modifier and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults.
+
+**Save changes** applies all three pages together. **Cancel** discards the edits. Esc hides the overlay outside Settings.
 
 Click-through keeps the pointer and ink visible and hides the toolbar. Clicks reach the window underneath. Press the click-through shortcut again or use the tray menu to resume drawing. Undo and redo are local to the focused overlay, so they remain available to other apps.
 
@@ -38,7 +44,7 @@ Undo works on visible strokes on the current display. Redo restarts a stroke’s
 
 ### Custom hands
 
-Choose **Settings → Import** and select an upward-pointing transparent PNG. Save to copy the file into `%LOCALAPPDATA%\TinyHand\hands` and select it. Cancel leaves the library unchanged. Choose a saved hand from **Custom hands** in the tray menu or from the Pointer list in Settings.
+Choose **Settings → Pointer & ink → Import PNG** and select an upward-pointing transparent PNG. Save to copy the file into `%LOCALAPPDATA%\TinyHand\hands` and select it. Cancel leaves the library unchanged. Choose a saved hand from **Custom hands** in the tray menu or from the Pointer list in Settings.
 
 The top edge of the artwork defines the tip. TinyHand stretches a long, narrow stick if detected or adds one below a plain cutout. For best results, keep the fingertip higher than all other details and crop away extra padding. Images can be 8–4096 pixels per side, up to 8,388,608 pixels and 16 MiB. The library holds 50 hands. To remove one, quit TinyHand and move its numbered copy out of the hands folder.
 

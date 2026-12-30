@@ -233,3 +233,5 @@ mod tests {
 mod bench;
 #[cfg(test)]
 mod regression;
+mod sample;
+pub use sample::sample;

@@ -81,8 +81,19 @@ fn desktop() {
             !dialog().is_null()
                 && unsafe { SendDlgItemMessageW(dialog(), 200, CB_GETCOUNT, 0, 0) } == 36
         });
+        let visible = |id| unsafe { IsWindowVisible(GetDlgItem(dialog(), id)) != 0 };
+        until(|| visible(10) && !visible(21) && !visible(200));
         unsafe {
+            // Navigate using the radio group, then exercise the native tab buttons.
+            PostMessageW(GetDlgItem(dialog(), 30), WM_KEYDOWN, 0x27, 0);
+        }
+        until(|| visible(21) && !visible(10) && !visible(200));
+        unsafe {
+            SendDlgItemMessageW(dialog(), 32, BM_CLICK, 0, 0);
+            assert!(visible(200) && !visible(21));
             SendDlgItemMessageW(dialog(), 200, CB_SETCURSEL, letter, 0);
+            SendDlgItemMessageW(dialog(), 30, BM_CLICK, 0, 0);
+            assert!(visible(10) && !visible(200));
             SendDlgItemMessageW(
                 dialog(),
                 18,
