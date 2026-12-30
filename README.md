@@ -1,20 +1,66 @@
-# TinyHand for Windows
+<div align="center">
+  <img src="docs/assets/logo.png" alt="TinyHand for Windows logo: a coral pointing hand on a dark rounded tile" width="96" />
+  <h1>TinyHand for Windows</h1>
+  <p><strong>Native Windows port of TinyHand, written in Rust: a tiny hand on a stick that points, taps and draws on your screen.</strong></p>
+  <p>
+    <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-7144ce" alt="MIT license" /></a>
+    <a href="https://github.com/Manaiakalani/tinyhand-windows/actions/workflows/windows.yml"><img src="https://github.com/Manaiakalani/tinyhand-windows/actions/workflows/windows.yml/badge.svg?branch=main" alt="Windows Rust CI status" /></a>
+    <a href="https://github.com/Manaiakalani/tinyhand-windows/releases/latest"><img src="https://img.shields.io/github/v/release/Manaiakalani/tinyhand-windows" alt="Latest release" /></a>
+    <img src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4" alt="Windows 10 and 11" />
+    <img src="https://img.shields.io/badge/language-Rust-dea584" alt="Written in Rust" />
+  </p>
+  <p>
+    <a href="#features">Features</a> ·
+    <a href="#download-tinyhand-for-windows">Download</a> ·
+    <a href="#why-a-native-rust-port">Why Rust</a> ·
+    <a href="#controls">Controls</a> ·
+    <a href="#settings">Settings</a> ·
+    <a href="#custom-hands">Custom hands</a> ·
+    <a href="#automation">Automation</a> ·
+    <a href="#build-and-test">Build</a> ·
+    <a href="#license-and-credits">License</a>
+  </p>
+  <img src="docs/assets/hero.png" alt="TinyHand for Windows screen annotation on a sample quarterly review slide: a lavender hand on a long stick points to the boxed Q3 revenue bar, the 18% in the headline is underlined, and the floating toolbar sits below the chart" width="800" />
+</div>
 
-A tiny hand on a stick that follows your mouse during presentations. Draw on top of the current screen, point with a laser, or tap without clicking the app underneath.
+TinyHand for Windows is a native Windows port of TinyHand, written in Rust. It replaces the mouse cursor with a cartoon hand on a stick, so during a presentation or screen share you can point at things, tap with a sound effect, or draw, underline and box items on top of whatever is on screen. It runs on Windows 10 and 11 as a single `tinyhand.exe` with a Win32 overlay, a floating toolbar and a tray icon.
 
-This branch ports [nilbuild/tinyhand](https://github.com/nilbuild/tinyhand) to Rust and Win32. The [original macOS project](README-macOS.md) is still here. Both use the same hand artwork and sound effects.
+> **Unofficial Windows port.** This is an independent Rust and Win32 port of [nilbuild/tinyhand](https://github.com/nilbuild/tinyhand) by Kamran Ahmed, which runs on macOS. The original concept, the 36 hand designs and the 15 tap sounds come from that project. It is not affiliated with or endorsed by the original author.
 
-## Run
+## Features
 
-Run `tinyhand.exe` on 64-bit Windows 10 or 11. It starts in the notification area, sometimes under the hidden icons arrow. Press **Ctrl+Alt+H** to show the pointer. Press **Esc** to clear the ink and return to your desktop.
+- **Customizable, draggable toolbar.** Eight pinned pointer slots plus sound, undo, redo, clear, more and close buttons. Drag the six-dot grip to move the toolbar anywhere; TinyHand remembers the position relative to each screen. Hide any button you do not use.
+- **Auto-hide and magnetic edges.** Optionally collapse the toolbar to its grip after 1.5 seconds away, then hover the grip to reveal it. With **Snap to edges** on (the default), dragging near an edge or corner snaps the toolbar into place.
+- **Per-monitor undo and redo.** Undo and redo strokes on the current display with Ctrl+Z and Ctrl+Y or the toolbar arrows. Each display keeps its own drawing while the overlay is on.
+- **Custom PNG hands.** Import your own upward-pointing transparent PNG from Settings. TinyHand keeps the stick, or adds one, and stores up to 50 imported hands.
+- **Native settings.** A tabbed Win32 settings window with live pointer, ink and toolbar previews and a way to preview sounds. Save applies every page at once; Cancel discards the edits.
+- **Themes.** Follow the Windows app color mode, or choose Light or Dark for the toolbar, tray menu and settings.
+- **36 built-in hands plus a laser dot**, 15 tap sounds, configurable global shortcuts, click-through mode, and straight lines, arrows and rectangles with modifier keys.
+- **Command-line automation.** Send commands such as `on`, `style/laser` or `clear` to the running instance.
 
-The executable embeds all 36 hands and 15 tap sounds. It runs without an installer or administrator privileges.
+## Download TinyHand for Windows
+
+Download the zip from the [latest release](https://github.com/Manaiakalani/tinyhand-windows/releases/latest) and extract `tinyhand.exe`. You can also download the `TinyHand-Windows-x64` artifact from a [Windows Rust workflow run](https://github.com/Manaiakalani/tinyhand-windows/actions/workflows/windows.yml) and extract the same file. Run it on 64-bit Windows 10 or 11. It starts in the notification area, sometimes under the hidden icons arrow.
+
+Press **Ctrl+Alt+H** to show the pointer. Press **Esc** to clear the ink and hide the overlay.
+
+## Why a native Rust port
+
+- **Single native exe.** `tinyhand.exe` is a Windows GUI program built with Rust and the MSVC toolchain. All 36 hands, the tray logo and the 15 tap sounds are embedded in the executable.
+- **Win32 layered overlay.** The drawing surface is a topmost, layered Win32 window (`WS_EX_LAYERED`) that Windows composites over other windows with `UpdateLayeredWindow`.
+- **tiny-skia rendering.** Hands, ink, the toolbar and the settings previews are drawn in software with tiny-skia, and only changed regions are repainted from a cached ink layer.
+- **Per-monitor handling.** The overlay follows the cursor between monitors, keeps each display's ink separately, and rescales a display's drawing when its resolution or DPI changes.
+- **Few dependencies.** Three direct dependencies: `tiny-skia`, `serde_json` and `windows-sys`.
+- **No installer or admin.** Run the exe from any folder. Launching at sign-in is opt-in and writes only to the current user's Run key.
+- **Tests and CI.** The Windows Rust workflow runs formatting, Clippy, the test suite and a release build on every push and pull request to `main`.
+
+## Controls
 
 | Action | Control |
 | --- | --- |
 | Toggle the overlay | Ctrl+Alt+H or click the tray icon |
-| Open Settings | Right-click the tray icon or open **…** and choose **Settings** |
-| Temporarily click through | Hold Space while the pointer has focus |
+| Open Settings | Right-click the tray icon, or open **…** on the toolbar and choose **Settings** |
+| Temporarily click through | Hold Space while the pointer has focus (can be turned off in Settings) |
 | Toggle click-through | Ctrl+Alt+P |
 | Undo / redo a stroke | Ctrl+Z / Ctrl+Y or the curved toolbar arrows |
 | Tap or draw | Left click or drag |
@@ -24,50 +70,48 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Select a toolbar pointer | Ctrl+Alt+1 through 8, or click its icon |
 | Clear ink | Ctrl+Alt+X or the trash icon |
 | Choose any hand, laser, size, fade time or sound | Right-click the overlay or the tray icon, or click **…** |
-| Quit the process | Choose **Quit TinyHand** from the menu |
+| Quit | Choose **Quit TinyHand** from the tray menu |
 
-The overlay captures mouse clicks on the current monitor. The overlay follows the cursor between monitors. Each display keeps its own drawing while the overlay is on. Ink continues to age off-screen. Clear and Esc remove ink from all displays. Display resolution changes scale the drawing to the new dimensions. A shortcut reserved by another app may be unavailable. The toolbar and tray menu remain usable.
+The overlay captures mouse clicks on the current monitor and follows the cursor between monitors. Ink keeps aging on displays that are not currently shown. Clear and Esc remove ink from all displays. If a display changes resolution, its drawing scales to the new size. If another app already reserved a shortcut, that shortcut is unavailable, but the toolbar and tray menu still work.
 
-## Settings and history
+## Settings
 
-Open Settings from the tray menu. Use **Ctrl+Tab** to switch between pages.
+Open Settings from the tray menu or the toolbar. Use **Ctrl+Tab** to switch between pages.
 
-- **Pointer & ink** previews your hand or laser, ink color and stroke width. Adjust size and fade time here.
-- **General** controls appearance, tap sounds, Space behavior and startup. Choose **Follow Windows** (default), **Light** or **Dark** under **Theme**. Settings previews your selection immediately. Save to apply it to the floating toolbar and tray menu. Use **Play** to audition the selected sound.
-- **Shortcuts** groups five actions and eight toolbar pointers. Choose a modifier and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults.
-- **Toolbar** previews the eight pinned pointers. Choose a built-in hand, an imported PNG or the laser for each numbered slot. Choosing a pointer already pinned elsewhere swaps the slots. Uncheck a favorite or action to hide its button. Hidden favorites keep their assigned shortcuts. **Reset toolbar** restores the original eight, shows all buttons and returns the toolbar to the bottom center.
+- **Pointer & ink** previews your hand or laser, ink color and stroke width, and sets size and fade time.
+- **General** controls the theme, tap sounds, Space behavior and startup. **Theme** offers **Follow Windows** (default), **Light** and **Dark**; the preview updates immediately, and Save applies the choice to the toolbar and tray menu. **Play** auditions the selected sound.
+- **Shortcuts** groups five actions and eight toolbar pointers. Pick a modifier and a letter or digit, or choose **Off**. **Reset shortcuts** restores the defaults.
+- **Toolbar** previews the eight pinned pointers. Choose a built-in hand, an imported PNG or the laser for each slot; choosing a pointer that is already pinned swaps the slots. Uncheck a favorite or action to hide its button. Hidden favorites keep their shortcuts. **Auto-hide** and **Snap to edges** live here. **Reset toolbar** restores the original eight, shows all buttons, and returns the toolbar to the bottom center with the default auto-hide and snap settings.
 
-**Save changes** applies all four pages together. **Cancel** discards the edits. Esc hides the overlay outside Settings.
-
-### Move and hide the toolbar
-
-Drag the six-dot grip on the left of the floating toolbar to move it. TinyHand remembers the position relative to the available space on each screen. The grip stays visible even if you hide all the buttons.
-
-In **Settings → Toolbar**, enable **Auto-hide** to collapse the toolbar to its grip after 1.5 seconds away. Hover over the grip to reveal the buttons. **Snap to edges** is on by default. Drag near an edge or corner to snap into place, or turn snapping off for precise placement. Resetting the toolbar also restores these defaults.
+**Save changes** applies all four pages together. **Cancel** discards the edits.
 
 ### Pin a favorite
 
-Right-click the tray icon or open **…** on the overlay. Choose **Pin current pointer** and a slot to save the current selection immediately. **Pinned pointers** shows previews and the current keyboard shortcuts. **Customize toolbar…** opens the Toolbar page directly. Keys follow the slot, so the first key always selects the first favorite.
+Right-click the tray icon or open **…** on the toolbar, then choose **Pin current pointer** and a slot. **Pinned pointers** lists the slots with their shortcuts, and **Customize toolbar…** opens the Toolbar page. Shortcuts follow the slot, so the first key always selects the first favorite.
 
-Click-through keeps the pointer and ink visible and hides the toolbar. Clicks reach the window underneath. Press the click-through shortcut again or use the tray menu to resume drawing. Undo and redo are local to the focused overlay, so they remain available to other apps.
+### Undo, redo and click-through
 
-Undo works on visible strokes on the current display. Redo restarts a stroke’s fade timer. A new stroke discards redo history. Tapping without drawing preserves it. Clear and Esc discard history on all displays. Select **Keep until cleared** to edit drawings without a timer.
+Undo removes the most recent visible stroke on the current display, and redo brings it back and restarts its fade timer. A new stroke discards the redo history; a tap without drawing keeps it. Clear and Esc discard history on all displays. Choose **Keep until cleared** as the fade time to edit drawings without a timer.
 
-### Custom hands
+In click-through mode the pointer and ink stay visible, the toolbar hides, and clicks reach the window underneath. Press the click-through shortcut again or use the tray menu to resume drawing.
 
-Choose **Settings → Pointer & ink → Import PNG** and select an upward-pointing transparent PNG. Save to copy the file into `%LOCALAPPDATA%\TinyHand\hands` and select it. Cancel leaves the library unchanged. Choose a saved hand from **Custom hands** in the tray menu or from the Pointer list in Settings.
+## Custom hands
 
-The top edge of the artwork defines the tip. TinyHand stretches a long, narrow stick if detected or adds one below a plain cutout. For best results, keep the fingertip higher than all other details and crop away extra padding. Images can be 8–4096 pixels per side, up to 8,388,608 pixels and 16 MiB. The library holds 50 hands. To remove one, quit TinyHand and move its numbered copy out of the hands folder.
+1. Open **Settings → Pointer & ink → Import PNG** and choose an upward-pointing transparent PNG.
+2. Save to copy it into `%LOCALAPPDATA%\TinyHand\hands` and select it. Cancel leaves your library unchanged.
+3. Pick a saved hand later from **Custom hands** in the tray menu or from the Pointer style list in Settings.
 
-### Ink and startup
+The top edge of the artwork becomes the tip. If the image has a long, narrow stick, TinyHand keeps it; otherwise it adds a stick below the cutout. Keep the fingertip higher than the rest of the artwork and crop extra padding. Images can be 8 to 4096 pixels per side, up to 8,388,608 pixels and 16 MiB, and the library holds 50 hands. To remove one, quit TinyHand and move its numbered file out of the hands folder.
 
-- **Ink color** matches the selected pointer by default. Imported hands use purple. Select a preset or choose **Pick** for the Windows color dialog.
-- **Thickness** adapts to the display by default. Choose 1–32 pixels for a fixed width. New strokes use the new settings. Existing strokes and restored strokes keep their original color and width.
-- **Launch TinyHand in the tray when I sign in to Windows** is opt-in. Save to enable or disable it for the current user. This registers the current executable with the Windows Run key. Keep the executable in a stable location. If you move it, disable startup and save, then enable it again from the new location.
+## Ink and startup
+
+- **Ink color** matches the selected pointer by default, and imported hands use purple. Choose a preset or **Pick color** to open the Windows color dialog.
+- **Thickness** adapts to the display by default, or set a fixed width from 1 to 32 pixels. Changes apply to new strokes; existing strokes keep their original color and width.
+- **Launch TinyHand in the tray when I sign in to Windows** is opt-in and applies to the current user through the Windows Run key. Keep the executable in a stable location; if you move it, turn startup off and save, then turn it on again from the new location.
 
 ## Automation
 
-Pass a command directly to the executable. Subsequent invocations send commands to the running instance.
+Pass a command to the executable. If TinyHand is already running, the command goes to that instance.
 
 ```powershell
 .\tinyhand.exe on
@@ -79,15 +123,13 @@ Pass a command directly to the executable. Subsequent invocations send commands 
 .\tinyhand.exe quit
 ```
 
-Use `style/custom-1` for the first imported slot. The styles in `state.json` include the IDs of saved hands.
+Use `style/custom-1` for the first imported hand. Also supported: `settings`, `toolbar`, `clickthrough` (toggle), `undo`, `redo`, `toggle`, `sound/on` and `sound/toggle`. Commands also accept a `tinyhand://` prefix as an argument, but TinyHand does not register the URL protocol with Windows.
 
-Also supported are `settings`, `toolbar`, `clickthrough` (toggle), `undo`, `redo`, `toggle`, `sound/on`, and `sound/toggle`. The same commands accept a `tinyhand://` prefix as a command-line argument. Windows URL protocol registration is not automatic.
-
-Settings live in `%LOCALAPPDATA%\TinyHand\settings.json`. While running, the adjacent `state.json` lists the PID, active state, click-through state, shortcuts, selected style, sound status and available styles.
+Settings live in `%LOCALAPPDATA%\TinyHand\settings.json`. While TinyHand runs, `state.json` in the same folder lists the process ID, active state, click-through state, shortcuts, selected style, sound status and available styles, including imported hand IDs.
 
 ## Build and test
 
-Use stable Rust with the x86_64-pc-windows-msvc toolchain, Visual Studio C++ Build Tools and the Windows SDK.
+You need stable Rust with the `x86_64-pc-windows-msvc` toolchain, Visual Studio C++ Build Tools and the Windows SDK.
 
 ```powershell
 cargo build --release --locked
@@ -98,9 +140,11 @@ cargo clippy --release --locked --all-targets -- -D warnings
 
 Set `$env:TINYHAND_PREVIEW = "1"` before running tests to render a sample frame to `target/preview.png`.
 
-### Verification
+The [Windows Rust workflow](https://github.com/Manaiakalani/tinyhand-windows/actions/workflows/windows.yml) runs formatting, Clippy, tests and a release build on pushes and pull requests to `main`, and uploads `tinyhand.exe` with the license and README.
 
-Run these separately from the default suite.
+### Extra checks
+
+Run these separately from the default suite:
 
 ```powershell
 cargo test --release --locked frame_times -- --ignored --nocapture
@@ -108,19 +152,22 @@ cargo test --release --locked smoke::desktop -- --ignored
 cargo test --release --locked registry_roundtrip -- --ignored
 ```
 
-The registry test uses a private test key outside the Windows startup locations. The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It excludes Windows composition, live drawing and fading. The desktop test briefly displays a real overlay. It uses a separate window class and temporary settings, skips global shortcuts and checks concurrent startup, settings save and cancel, style changes, click-through hit testing and shutdown.
+`frame_times` reports the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It does not include Windows composition, live drawing or fading. `smoke::desktop` briefly shows a real overlay with a separate window class and temporary settings, skips global shortcuts, and checks concurrent startup, settings save and cancel, style changes, click-through hit testing and shutdown. `registry_roundtrip` uses a private test key outside the Windows startup locations.
 
 ### Code layout
 
-- `main.rs` dispatches Windows messages. `actions.rs` converts CLI commands and native IDs into typed actions.
-- `app.rs` coordinates the overlay. `displays.rs` holds inactive monitors' ink and `config.rs` writes settings and state through temporary files.
-- `input/` handles shortcuts and drawing gestures. `platform/` owns the Win32 window, tray, audio and startup lock.
-- `render/` measures and paints hands, draws ink and the toolbar, and restores changed regions from a cached ink layer. A new display surface invalidates the cache. One 4K ink layer adds about 32 MiB while ink is present.
+- `main.rs` dispatches Windows messages. `actions.rs` turns CLI commands and native IDs into typed actions.
+- `app.rs` coordinates the overlay. `displays.rs` holds the ink of inactive monitors, and `config.rs` writes settings and state through temporary files.
+- `input/` handles shortcuts and drawing gestures. `platform/` owns the Win32 window, tray, menus, settings window, audio and startup entry. `theme.rs` resolves the light or dark palette.
+- `render/` loads and paints hands, draws ink and the toolbar, renders the settings preview, and restores changed regions from a cached ink layer. A new display surface invalidates the cache. One 4K ink layer adds about 32 MiB while ink is present.
+- `custom.rs` manages imported hands, and `favorites.rs` stores the eight toolbar slots.
 
 ## Port status
 
-This first Windows version uses a layered window, a software renderer and a native tray menu. Custom hand creation, shadows and automatic updates remain macOS-only. The Windows binary is unsigned.
+The port uses a layered window, a software renderer, a native tray menu and a native settings window. It imports custom PNG hands, but the macOS hand maker for drawing your own hand is not ported. Pointer shadows and automatic updates are also macOS-only for now. The Windows binary is unsigned.
 
-## License
+## License and credits
 
-[MIT](LICENSE). Original TinyHand copyright 2026 Kamran Ahmed.
+[MIT](LICENSE). Original TinyHand copyright 2026 Kamran Ahmed. Windows port copyright 2026 Maximilian Stein.
+
+Thanks to [Kamran Ahmed](https://github.com/nilbuild) for creating [TinyHand](https://github.com/nilbuild/tinyhand) and its hand artwork and tap sounds.

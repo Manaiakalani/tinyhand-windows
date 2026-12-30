@@ -97,7 +97,7 @@ impl Library {
             .find(|i| !self.items.iter().any(|s| s.slot == *i))
             .ok_or("The custom hand library is full.")?;
         let bytes = read_png(source)?;
-        Hand::custom(&bytes).ok_or("Choose a transparent PNG with visible artwork pointing up. Use 8–4096 pixels per side and at most 8 megapixels.")?;
+        Hand::custom(&bytes).ok_or("Choose a transparent PNG with visible artwork pointing up. Use 8 to 4096 pixels per side and at most 8 megapixels.")?;
         let name: String = source
             .file_stem()
             .unwrap_or_default()

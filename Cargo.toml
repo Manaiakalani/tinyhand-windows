@@ -3,6 +3,8 @@ name = "tinyhand"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
+description = "Native Windows port of TinyHand, written in Rust: a tiny hand on a stick for screen annotation, presentations and screen shares."
+repository = "https://github.com/Manaiakalani/tinyhand-windows"
 
 [dependencies]
 tiny-skia = "0.11"

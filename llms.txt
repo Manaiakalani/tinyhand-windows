@@ -1,0 +1,23 @@
+# TinyHand for Windows
+
+> Native Windows port of TinyHand, written in Rust. An open source screen annotation and presentation pointer for Windows 10 and 11: a tiny hand on a stick that points, taps and draws on screen during presentations and screen shares.
+
+TinyHand for Windows is an unofficial Rust and Win32 port of nilbuild/tinyhand by Kamran Ahmed, which runs on macOS. The original concept, the 36 hand designs and the 15 tap sounds come from that project. It ships as a single tinyhand.exe with a floating toolbar, a tray icon and a native settings window, with no installer and no administrator rights.
+
+## Docs
+
+- [README](https://github.com/Manaiakalani/tinyhand-windows/blob/main/README.md): features, download, controls, settings, custom hands, automation, build and test
+- [Download](https://github.com/Manaiakalani/tinyhand-windows/releases/latest): latest release with tinyhand.exe and LICENSE
+- [Windows Rust workflow](https://github.com/Manaiakalani/tinyhand-windows/actions/workflows/windows.yml): CI builds that upload tinyhand.exe with the license and README
+- [Original TinyHand](https://github.com/nilbuild/tinyhand): the macOS original by Kamran Ahmed
+
+## Source
+
+- [src/main.rs](https://github.com/Manaiakalani/tinyhand-windows/blob/main/src/main.rs): Windows message dispatch
+- [src/platform/window.rs](https://github.com/Manaiakalani/tinyhand-windows/blob/main/src/platform/window.rs): the layered Win32 overlay window
+- [src/render](https://github.com/Manaiakalani/tinyhand-windows/tree/main/src/render): tiny-skia rendering of hands, ink and the toolbar
+- [src/displays.rs](https://github.com/Manaiakalani/tinyhand-windows/blob/main/src/displays.rs): per-monitor ink
+
+## License
+
+- [MIT](https://github.com/Manaiakalani/tinyhand-windows/blob/main/LICENSE): copyright 2026 Kamran Ahmed and 2026 Maximilian Stein
