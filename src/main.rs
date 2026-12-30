@@ -9,6 +9,7 @@ mod favorites;
 mod input;
 mod platform;
 mod render;
+mod theme;
 use actions::Action;
 use app::App;
 use platform::*;
@@ -101,6 +102,10 @@ fn run(action: Option<Action>) {
             }
             let key = msg.wParam;
             match msg.message {
+                APPEARANCE_CHANGED => {
+                    app.scene.mode.apply();
+                    app.dirty = true;
+                }
                 WM_HOTKEY => {
                     if let Some(&action) = key.checked_sub(1).and_then(|i| input::ACTIONS.get(i)) {
                         app.act(action)

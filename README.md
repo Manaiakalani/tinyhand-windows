@@ -33,7 +33,7 @@ The overlay captures mouse clicks on the current monitor. The overlay follows th
 Open Settings from the tray menu. Use **Ctrl+Tab** to switch between pages.
 
 - **Pointer & ink** previews your hand or laser, ink color and stroke width. Adjust size and fade time here.
-- **General** controls tap sounds, Space behavior and startup. Use **Play** to audition the selected sound.
+- **General** controls appearance, tap sounds, Space behavior and startup. Choose **Follow Windows** (default), **Light** or **Dark** under **Theme**. Settings previews your selection immediately. Save to apply it to the floating toolbar and tray menu. Use **Play** to audition the selected sound.
 - **Shortcuts** groups five actions and eight toolbar pointers. Choose a modifier and a letter or digit, or select **Off**. **Reset shortcuts** restores the defaults.
 - **Toolbar** previews the eight pinned pointers. Choose a built-in hand, an imported PNG or the laser for each numbered slot. Choosing a pointer already pinned elsewhere swaps the slots. **Reset toolbar** restores the original eight.
 

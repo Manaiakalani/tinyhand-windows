@@ -88,6 +88,7 @@ impl Config {
             "style": if let Some(custom)=s.library.get(s.style){custom.id()}else{STYLES[s.style].id.to_string()},
             "inkColor":s.ink_color.map(|c|format!("#{c:06X}")),
             "inkThickness":s.thickness,
+            "theme":s.mode.id(),
             "favorites":s.favorites.ids(&s.library),
             "soundOn": s.sound,
             "effect": SOUNDS[sound].0,
@@ -128,6 +129,10 @@ impl Config {
 }
 pub fn decode(v: Value) -> (Scene, usize) {
     let mut scene = Scene::new(STYLES.iter().position(|s| v["style"] == s.id).unwrap_or(0));
+    scene.mode = crate::theme::Mode::ALL
+        .into_iter()
+        .find(|m| v["theme"] == m.id())
+        .unwrap_or_default();
     scene.ink_color = v["inkColor"]
         .as_str()
         .and_then(|s| s.strip_prefix('#'))
@@ -174,12 +179,15 @@ mod tests {
         scene.sound = false;
         scene.ink_color = Some(0x013579);
         scene.thickness = 14;
+        assert_eq!(scene.mode, crate::theme::Mode::System);
+        scene.mode = crate::theme::Mode::Dark;
         let mut favorites = scene.favorites;
         favorites.pin(3, 17);
         scene.set_favorites(favorites);
         config.save(&scene, sound, false).unwrap();
         let (saved, _) = config.load().unwrap();
         assert!(!saved.sound);
+        assert_eq!(saved.mode, scene.mode);
         assert_eq!(saved.favorites, favorites);
         assert_eq!((saved.ink_color, saved.thickness), (Some(0x013579), 14));
         let state: Value =

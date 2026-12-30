@@ -1,8 +1,9 @@
 //! Paint the closed face of real dialog controls. Windows still manages
 //! keyboard navigation, dropdown lists, accessibility names and commands.
 use super::*;
+use crate::theme::{self, tone};
 use std::cell::{Cell, RefCell};
-use tiny_skia::{Color, Pixmap};
+use tiny_skia::Pixmap;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetFocus, IsWindowEnabled, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
@@ -19,6 +20,7 @@ pub(super) struct Theme {
 }
 #[derive(PartialEq)]
 struct SampleKey {
+    dark: bool,
     w: u32,
     h: u32,
     index: usize,
@@ -30,7 +32,7 @@ struct SampleKey {
 fn section(id: i32) -> i32 {
     match id {
         STYLE | SIZE_ID | COLOR | PICK | IMPORT | THICKNESS | FADE | 300..=399 => POINTER_TAB,
-        SOUND | SPACE | EFFECT | STARTUP | LISTEN | 400..=499 => GENERAL_TAB,
+        THEME | SOUND | SPACE | EFFECT | STARTUP | LISTEN | 400..=499 => GENERAL_TAB,
         RESET | 100..=299 | 500..=599 => KEYS_TAB,
         600..=699 => TOOLBAR_TAB,
         _ => 0,
@@ -39,7 +41,7 @@ fn section(id: i32) -> i32 {
 fn combo(id: i32) -> bool {
     matches!(
         id,
-        STYLE | SIZE_ID | COLOR | THICKNESS | FADE | SOUND | SPACE | EFFECT | 100..=299 | SLOT..=617
+        STYLE | SIZE_ID | COLOR | THICKNESS | FADE | THEME | SOUND | SPACE | EFFECT | 100..=299 | SLOT..=617
     )
 }
 fn children(hwnd: HWND, mut f: impl FnMut(HWND, i32)) {
@@ -115,6 +117,7 @@ fn ink(hwnd: HWND, o: &Options) -> u32 {
 impl Theme {
     fn preview(&self, dc: HDC, hwnd: HWND, area: RECT, o: &Options, s: f32) {
         let key = SampleKey {
+            dark: theme::dark(),
             w: area.right as u32,
             h: area.bottom as u32,
             index: index(hwnd, STYLE),
@@ -155,15 +158,27 @@ impl Theme {
             }
         }
         let u = |n: i32| (n as f32 * s).round() as i32;
-        rounded(dc, rect(u(15), u(14), u(115), u(25)), u(13), WHITE, WHITE);
-        rounded(dc, rect(u(26), u(23), u(7), u(7)), u(4), VIOLET, VIOLET);
+        rounded(
+            dc,
+            rect(u(15), u(14), u(115), u(25)),
+            u(13),
+            theme::surface(),
+            theme::surface(),
+        );
+        rounded(
+            dc,
+            rect(u(26), u(23), u(7), u(7)),
+            u(4),
+            theme::accent(),
+            theme::accent(),
+        );
         label(
             dc,
             rect(u(40), u(14), u(88), u(25)),
             "Live preview",
             u(13),
             true,
-            0x574574,
+            theme::ink(),
             false,
         );
     }
@@ -193,7 +208,7 @@ impl Theme {
                     .replace('&', "")
                     .replace('\x01', "&")
             };
-            fill(dc, area, WHITE);
+            fill(dc, area, theme::surface());
             match id {
                 BRAND => {
                     logo(dc, u(34), 0, (h - u(34)) / 2);
@@ -203,11 +218,11 @@ impl Theme {
                         "TinyHand",
                         u(21),
                         true,
-                        INK,
+                        theme::ink(),
                         false,
                     )
                 }
-                SEPARATOR | FOOTER | 421..=423 => fill(dc, rect(0, 0, w, 1), LINE),
+                SEPARATOR | FOOTER | 421..=423 => fill(dc, rect(0, 0, w, 1), theme::line()),
                 STRIP => {
                     let mut saved = self.strip.borrow_mut();
                     if saved.as_ref().is_none_or(|(pins, _)| *pins != o.favorites) {
@@ -224,7 +239,7 @@ impl Theme {
                         let Some(mut pix) = Pixmap::new(w as u32, h as u32) else {
                             return;
                         };
-                        pix.fill(Color::from_rgba8(252, 241, 244, 255));
+                        pix.fill(theme::preview());
                         let selected = index(hwnd, STYLE);
                         let style = if selected < STYLES.len() {
                             selected
@@ -253,8 +268,8 @@ impl Theme {
                 620..=627 => {
                     let side = u(27);
                     let tile = rect((w - side) / 2, (h - side) / 2, side, side);
-                    rounded(dc, tile, u(8), 0xeee7ff, 0xeee7ff);
-                    label(dc, tile, &title, u(14), true, VIOLET, true)
+                    rounded(dc, tile, u(8), theme::selection(), theme::selection());
+                    label(dc, tile, &title, u(14), true, theme::accent(), true)
                 }
                 PREVIEW => self.preview(dc, hwnd, area, o, s),
                 NOTE => {
@@ -264,15 +279,21 @@ impl Theme {
                         GENERAL_TAB => "Changes apply when you save.",
                         _ => "Toggle works even when the pointer is hidden.",
                     };
-                    label(dc, area, text, u(13), false, MUTED, false);
+                    label(dc, area, text, u(13), false, theme::muted(), false);
                 }
-                400 | 500 | 501 | 602 => label(dc, area, &title, u(21), true, INK, false),
-                411..=413 | 530 | 531 => label(dc, area, &title, u(13), false, MUTED, false),
-                510..=522 => label(dc, area, &title, u(13), false, INK, false),
-                301..=305 | 401..=403 => label(dc, area, &title, u(14), true, INK, false),
+                400 | 500 | 501 | 602 => label(dc, area, &title, u(21), true, theme::ink(), false),
+                411..=413 | 530 | 531 => {
+                    label(dc, area, &title, u(13), false, theme::muted(), false)
+                }
+                510..=522 => label(dc, area, &title, u(13), false, theme::ink(), false),
+                301..=305 | 401..=404 => label(dc, area, &title, u(14), true, theme::ink(), false),
                 STARTUP => {
                     let checked = SendMessageW(child, BM_GETCHECK, 0, 0) == 1;
-                    let color = if checked { VIOLET } else { 0xb0aab9 };
+                    let color = if checked {
+                        theme::accent()
+                    } else {
+                        tone(0xb0aab9, 0x62616e)
+                    };
                     rounded(
                         dc,
                         rect(w - u(43), (h - u(23)) / 2, u(43), u(23)),
@@ -289,8 +310,8 @@ impl Theme {
                             u(17),
                         ),
                         u(9),
-                        WHITE,
-                        WHITE,
+                        theme::surface(),
+                        theme::surface(),
                     );
                     label(
                         dc,
@@ -299,9 +320,9 @@ impl Theme {
                         u(14),
                         true,
                         if IsWindowEnabled(child) == 0 {
-                            MUTED
+                            theme::muted()
                         } else {
-                            INK
+                            theme::ink()
                         },
                         false,
                     );
@@ -316,13 +337,17 @@ impl Theme {
                         dc,
                         area,
                         u(7),
-                        if hover { 0xfbfaff } else { WHITE },
-                        if active || open {
-                            VIOLET
-                        } else if hover {
-                            0xab9ccb
+                        if hover {
+                            tone(0xfbfaff, 0x303037)
                         } else {
-                            0xd6d2df
+                            theme::surface()
+                        },
+                        if active || open {
+                            theme::accent()
+                        } else if hover {
+                            tone(0xab9ccb, 0x80778d)
+                        } else {
+                            tone(0xd6d2df, 0x484850)
                         },
                     );
                     let mut x = u(if small { 8 } else { 12 });
@@ -332,7 +357,7 @@ impl Theme {
                             rect(x, (h - u(14)) / 2, u(14), u(14)),
                             u(8),
                             ink(hwnd, o),
-                            0xd6d2df,
+                            tone(0xd6d2df, 0x484850),
                         );
                         x += u(22);
                     }
@@ -342,13 +367,13 @@ impl Theme {
                         &title,
                         u(if small { 13 } else { 14 }),
                         false,
-                        INK,
+                        theme::ink(),
                         false,
                     );
                     let x = w - u(if small { 14 } else { 17 });
                     let y = h / 2;
                     SelectObject(dc, GetStockObject(DC_PEN));
-                    SetDCPenColor(dc, rgb(MUTED));
+                    SetDCPenColor(dc, rgb(theme::muted()));
                     for off in 0..u(2) {
                         MoveToEx(dc, x - u(4), y - u(2) + off, null_mut());
                         LineTo(dc, x, y + u(2) + off);
@@ -361,29 +386,37 @@ impl Theme {
                     let pressed = SendMessageW(child, BM_GETSTATE, 0, 0) & BST_PUSHED as isize != 0;
                     let (bg, border, fg) = if id == IDOK {
                         let bg = if pressed {
-                            0x4e289e
+                            tone(0x4e289e, 0x9d83e7)
                         } else if hover {
-                            0x6234c1
+                            tone(0x6234c1, 0xd4c4ff)
                         } else {
-                            VIOLET
+                            theme::accent()
                         };
-                        (bg, bg, WHITE)
+                        (bg, bg, theme::surface())
                     } else if selected {
-                        (0xeee7ff, 0xeee7ff, 0x6134b4)
+                        (theme::selection(), theme::selection(), theme::accent())
                     } else if tab {
-                        let bg = if hover { 0xf7f5fb } else { WHITE };
-                        (bg, bg, MUTED)
+                        let bg = if hover {
+                            tone(0xf7f5fb, 0x303037)
+                        } else {
+                            theme::surface()
+                        };
+                        (bg, bg, theme::muted())
                     } else {
                         (
                             if pressed {
-                                0xede7fd
+                                theme::selection()
                             } else if hover {
-                                0xf7f4fe
+                                tone(0xf7f4fe, 0x303037)
                             } else {
-                                WHITE
+                                theme::surface()
                             },
-                            0xd9d4e3,
-                            if id == IDCANCEL { INK } else { 0x6742b1 },
+                            tone(0xd9d4e3, 0x484850),
+                            if id == IDCANCEL {
+                                theme::ink()
+                            } else {
+                                theme::accent()
+                            },
                         )
                     };
                     rounded(
@@ -392,7 +425,7 @@ impl Theme {
                         u(8),
                         bg,
                         if active && !pressed && id != IDOK {
-                            VIOLET
+                            theme::accent()
                         } else {
                             border
                         },

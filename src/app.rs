@@ -34,6 +34,7 @@ impl App {
             scene.library = config.library();
             (scene, sound)
         });
+        scene.mode.apply();
         Self {
             hwnd,
             scene,
@@ -175,6 +176,7 @@ impl App {
         unregister(self.hwnd, 0..COUNT);
         let options = settings::Options {
             toolbar,
+            mode: self.scene.mode,
             favorites: self.scene.favorites,
             library: self.scene.library.clone(),
             ink_color: self.scene.ink_color,
@@ -202,6 +204,7 @@ impl App {
             self.scene.sound = o.sound;
             self.sound = o.effect;
             self.scene.library = o.library;
+            self.scene.mode = o.mode;
             self.scene.set_favorites(o.favorites);
             self.scene.ink_color = o.ink_color;
             self.scene.thickness = o.thickness;
@@ -212,6 +215,7 @@ impl App {
             }
             self.warned = false;
         }
+        self.scene.mode.apply();
         self.wait_escape_up = down(VK_ESCAPE);
         let count = if !active {
             1

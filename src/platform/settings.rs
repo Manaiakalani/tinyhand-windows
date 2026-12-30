@@ -2,6 +2,8 @@
 //! for focus, tab order, DPI scaling, keyboard navigation and cancellation.
 use super::*;
 mod view;
+use crate::theme::{self, Mode};
+const THEME: i32 = 23;
 const TOOLBAR_TAB: i32 = 33;
 const STRIP: i32 = 600;
 const DEFAULTS: i32 = 601;
@@ -23,6 +25,7 @@ use windows_sys::Win32::UI::Controls::Dialogs::*;
 
 #[derive(Clone)]
 pub struct Options {
+    pub mode: Mode,
     pub toolbar: bool,
     pub favorites: crate::favorites::Favorites,
     pub library: Library,
@@ -158,7 +161,9 @@ impl Template {
         t.label(305, [333, 208, 103, 12], "&Fade ink");
         t.combo(333, 224, 103, FADE);
 
-        t.label(400, [20, 51, 416, 18], "General");
+        t.label(400, [20, 51, 185, 18], "General");
+        t.label(404, [244, 53, 41, 14], "&Theme");
+        t.combo(286, 50, 150, THEME);
         t.label(401, [20, 83, 200, 13], "&Tap sound");
         t.label(
             411,
@@ -339,6 +344,7 @@ impl Dialog {
             ["3 seconds", "10 seconds", "Keep until cleared"],
             o.fade,
         );
+        self.fill(THEME, ["Follow Windows", "Light", "Dark"], o.mode as usize);
         self.fill(SOUND, ["Muted", "On"], usize::from(o.sound));
         self.fill(
             EFFECT,
@@ -474,6 +480,7 @@ impl Dialog {
             .startup
             .map(|_| unsafe { SendDlgItemMessageW(self.0, STARTUP, BM_GETCHECK, 0, 0) == 1 });
         let mut options = Options {
+            mode: Mode::ALL[get(THEME, Mode::ALL.len())?],
             toolbar: old.toolbar,
             favorites: old.favorites,
             startup,
@@ -515,17 +522,51 @@ impl Dialog {
         Ok(options)
     }
 }
+fn appearance(hwnd: HWND) {
+    unsafe {
+        let index = SendDlgItemMessageW(hwnd, THEME, CB_GETCURSEL, 0, 0) as usize;
+        let Some(mode) = Mode::ALL.get(index) else {
+            return;
+        };
+        mode.apply();
+        use windows_sys::Win32::Graphics::Dwm::{
+            DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+        };
+        let enabled = i32::from(theme::dark());
+        DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+            (&raw const enabled).cast(),
+            4,
+        );
+        RedrawWindow(
+            hwnd,
+            null(),
+            null_mut(),
+            RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_FRAME,
+        );
+    }
+}
 unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> isize {
     let dialog = Dialog(hwnd);
     unsafe {
         match msg {
-            WM_CTLCOLORDLG | WM_CTLCOLORSTATIC | WM_CTLCOLORBTN => {
-                GetStockObject(WHITE_BRUSH) as isize
+            WM_THEMECHANGED | WM_SETTINGCHANGE => {
+                appearance(hwnd);
+                0
+            }
+            WM_CTLCOLORDLG | WM_CTLCOLORSTATIC | WM_CTLCOLORBTN | WM_CTLCOLORLISTBOX => {
+                let dc = w as HDC;
+                SetTextColor(dc, paint::rgb(theme::ink()));
+                SetBkColor(dc, paint::rgb(theme::surface()));
+                SetDCBrushColor(dc, paint::rgb(theme::surface()));
+                GetStockObject(DC_BRUSH) as isize
             }
             WM_INITDIALOG => {
                 SetWindowLongPtrW(hwnd, GWLP_USERDATA, l);
                 let session = &*(l as *const Session);
                 dialog.init(&session.options);
+                appearance(hwnd);
                 view::init(hwnd, &session.theme, session.options.toolbar);
                 1
             }
@@ -536,6 +577,10 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                 }
                 let ptr = &raw mut (*state).options;
                 match (w & 0xffff) as i32 {
+                    THEME if (w >> 16) as u32 == CBN_SELCHANGE => {
+                        appearance(hwnd);
+                        1
+                    }
                     page @ POINTER_TAB..=TOOLBAR_TAB => {
                         view::page(hwnd, page);
                         1

@@ -58,6 +58,7 @@ pub struct Scene {
     pub library: crate::custom::Library,
     pub ink_color: Option<u32>,
     pub thickness: u8,
+    pub mode: crate::theme::Mode,
     pub favorites: crate::favorites::Favorites,
     pub thumbs: Vec<Pixmap>,
     pub strokes: Vec<Ink>,
@@ -80,6 +81,7 @@ impl Scene {
             library: Default::default(),
             ink_color: None,
             thickness: 0,
+            mode: Default::default(),
             favorites: Default::default(),
             thumbs: PINNED
                 .iter()

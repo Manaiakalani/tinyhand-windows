@@ -12,7 +12,7 @@ pub fn sample(
     let (w, h) = (width as f32, height as f32);
     let mut canvas = pix.as_mut();
     // BGRA, as for the main DIB. A light grid keeps white ink distinguishable.
-    canvas.fill(Color::from_rgba8(252, 241, 244, 255));
+    canvas.fill(crate::theme::preview());
     let grid = (w / 32.).round().max(3.);
     for x in 0..32 {
         for y in 0..=(h / grid) as usize {
@@ -20,7 +20,7 @@ pub fn sample(
                 &mut canvas,
                 Point::from_xy((x as f32 + 0.5) * grid, (y as f32 + 0.5) * grid),
                 grid * 0.044,
-                0xcac0e8,
+                crate::theme::tone(0xcac0e8, 0x504d5c),
                 174,
             );
         }

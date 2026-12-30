@@ -89,6 +89,15 @@ fn desktop() {
         }
         until(|| visible(21) && !visible(10) && !visible(200));
         unsafe {
+            assert!(visible(23));
+            let theme = GetDlgItem(dialog(), 23);
+            SendMessageW(theme, CB_SETCURSEL, if command == IDOK { 2 } else { 1 }, 0);
+            SendMessageW(
+                dialog(),
+                WM_COMMAND,
+                23 | ((CBN_SELCHANGE as usize) << 16),
+                theme as isize,
+            );
             SendDlgItemMessageW(dialog(), 33, BM_CLICK, 0, 0);
             assert!(visible(610) && !visible(21));
             let slot = GetDlgItem(dialog(), 610);
@@ -126,6 +135,7 @@ fn desktop() {
         until(|| {
             dialog().is_null()
                 && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J"
+                && read()["theme"] == "dark"
                 && read()["favorites"][0] == "robot"
                 && read()["favorites"][4] == "lavender"
                 && read()["inkThickness"] == 12

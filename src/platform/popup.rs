@@ -3,6 +3,7 @@
 use super::paint::*;
 use super::*;
 use crate::input::Shortcuts;
+use crate::theme::{self, tone};
 use std::cell::RefCell;
 use tiny_skia::{Color, FilterQuality, Pixmap, PixmapPaint, Transform};
 use windows_sys::Win32::UI::Controls::{
@@ -30,16 +31,17 @@ thread_local! {
 
 pub struct Menu<'a> {
     pub root: HMENU,
+    background: HBRUSH,
     keys: &'a Shortcuts,
     scale: f32,
 }
-fn popup() -> HMENU {
+fn popup(background: HBRUSH) -> HMENU {
     unsafe {
         let handle = CreatePopupMenu();
         let info = MENUINFO {
             cbSize: size_of::<MENUINFO>() as u32,
             fMask: MIM_BACKGROUND | MIM_STYLE,
-            hbrBack: GetStockObject(WHITE_BRUSH),
+            hbrBack: background,
             dwStyle: MNS_NOCHECK,
             ..Default::default()
         };
@@ -49,8 +51,10 @@ fn popup() -> HMENU {
 }
 impl<'a> Menu<'a> {
     pub fn new(hwnd: HWND, keys: &'a Shortcuts) -> Self {
+        let background = unsafe { CreateSolidBrush(rgb(theme::surface())) };
         Self {
-            root: popup(),
+            background,
+            root: popup(background),
             keys,
             scale: scale(hwnd),
         }
@@ -115,7 +119,7 @@ impl<'a> Menu<'a> {
         )
     }
     pub fn sub(&self, title: &str, icon: char) -> HMENU {
-        let sub = popup();
+        let sub = popup(self.background);
         self.append(
             self.root,
             self.row(Kind::Sub, title, icon, false),
@@ -150,6 +154,7 @@ impl Drop for Menu<'_> {
     fn drop(&mut self) {
         unsafe {
             DestroyMenu(self.root);
+            DeleteObject(self.background);
         }
         ROWS.with(|rows| rows.borrow_mut().clear());
     }
@@ -175,13 +180,13 @@ pub unsafe fn handle(msg: u32, l: isize) -> bool {
                     return false;
                 };
                 let height = match row.kind {
-                    Kind::Header(_) => 62,
-                    Kind::Divider => 11,
-                    _ if row.image.is_some() => 42,
-                    _ => 34,
+                    Kind::Header(_) => 50,
+                    Kind::Divider => 7,
+                    _ if row.image.is_some() => 34,
+                    _ => 29,
                 };
                 item.itemHeight = (height as f32 * row.scale) as u32;
-                item.itemWidth = (284. * row.scale) as u32;
+                item.itemWidth = (248. * row.scale) as u32;
             } else {
                 let item = &*(l as *const DRAWITEMSTRUCT);
                 if item.CtlType != ODT_MENU {
@@ -208,45 +213,49 @@ impl Row {
         let disabled = flags & (ODS_GRAYED | ODS_DISABLED) != 0;
         let danger = matches!(self.kind, Kind::Command(Action::Quit));
         let bg = if selected && danger {
-            0xffe9ed
+            tone(0xffe9ed, 0x492933)
         } else if selected {
-            0xeee7ff
+            theme::selection()
         } else {
-            WHITE
+            theme::surface()
         };
         let fg = if disabled {
-            0xaca6b8
+            tone(0xaca6b8, 0x82818a)
         } else if danger {
-            0xb83050
+            tone(0xb83050, 0xff909d)
         } else if selected || self.checked {
-            VIOLET
+            theme::accent()
         } else {
-            INK
+            theme::ink()
         };
-        fill(dc, rect(0, 0, w, h), WHITE);
+        fill(dc, rect(0, 0, w, h), theme::surface());
         match self.kind {
             Kind::Header(active) => {
-                logo(dc, u(36), u(15), (h - u(36)) / 2);
+                logo(dc, u(29), u(11), (h - u(29)) / 2);
                 label(
                     dc,
-                    rect(u(62), u(9), w - u(148), u(22)),
+                    rect(u(49), u(5), w - u(122), u(20)),
                     "TinyHand",
-                    u(17),
+                    u(15),
                     true,
-                    INK,
+                    theme::ink(),
                     false,
                 );
                 label(
                     dc,
-                    rect(u(62), u(31), w - u(148), u(20)),
+                    rect(u(49), u(24), w - u(122), u(18)),
                     &self.title,
-                    u(13),
+                    u(12),
                     false,
-                    MUTED,
+                    theme::muted(),
                     false,
                 );
-                let badge = rect(w - u(79), (h - u(23)) / 2, u(65), u(23));
-                let tint = if active { 0xeee7ff } else { 0xf2f0f6 };
+                let badge = rect(w - u(69), (h - u(21)) / 2, u(57), u(21));
+                let tint = if active {
+                    theme::selection()
+                } else {
+                    tone(0xf2f0f6, 0x303035)
+                };
                 rounded(dc, badge, u(12), tint, tint);
                 label(
                     dc,
@@ -254,14 +263,18 @@ impl Row {
                     if active { "Active" } else { "Hidden" },
                     u(12),
                     true,
-                    if active { VIOLET } else { MUTED },
+                    if active {
+                        theme::accent()
+                    } else {
+                        theme::muted()
+                    },
                     true,
                 );
-                fill(dc, rect(u(12), h - 2, w - u(24), 1), LINE);
+                fill(dc, rect(u(12), h - 2, w - u(24), 1), theme::line());
                 return;
             }
             Kind::Divider => {
-                fill(dc, rect(u(14), h / 2, w - u(28), 1), LINE);
+                fill(dc, rect(u(14), h / 2, w - u(28), 1), theme::line());
                 return;
             }
             _ => {}
@@ -269,9 +282,21 @@ impl Row {
         if selected {
             rounded(dc, rect(u(5), 1, w - u(10), h - 2), u(7), bg, bg)
         }
-        let icon = rect(u(12), 0, u(26), h);
+        // Windows paints its own black submenu arrow over the owner-drawn row.
+        if theme::dark() && matches!(self.kind, Kind::Sub) {
+            let side = u(14);
+            let tint = if selected { theme::accent() } else { 0x97969f };
+            rounded(
+                dc,
+                rect(w - u(18), (h - side) / 2, side, side),
+                side / 2,
+                tint,
+                tint,
+            );
+        }
+        let icon = rect(u(9), 0, u(21), h);
         if let Some(image) = &self.image {
-            let side = u(28).max(1) as u32;
+            let side = u(23).max(1) as u32;
             if let Some(mut pix) = Pixmap::new(side, side) {
                 pix.fill(Color::from_rgba8(
                     bg as u8,
@@ -291,7 +316,7 @@ impl Row {
                     Transform::from_scale(s, s),
                     None,
                 );
-                bitmap(dc, u(11), (h - side as i32) / 2, &pix);
+                bitmap(dc, u(8), (h - side as i32) / 2, &pix);
             }
         } else {
             let glyph = if self.checked && self.icon == ' ' {
@@ -303,21 +328,25 @@ impl Row {
                 dc,
                 icon,
                 &glyph.to_string(),
-                u(16),
+                u(14),
                 false,
-                if fg == INK { 0x66567c } else { fg },
+                if fg == theme::ink() {
+                    theme::muted()
+                } else {
+                    fg
+                },
                 true,
             );
         }
         let hint = !self.hint.is_empty() && self.hint != "Off";
         let show_check = self.checked && (self.icon != ' ' || self.image.is_some());
-        let end = if show_check { u(40) } else { u(16) };
-        let reserved = if hint { u(99) } else { u(12) };
+        let end = if show_check { u(30) } else { u(16) };
+        let reserved = if hint { u(89) } else { u(12) };
         label(
             dc,
-            rect(u(46), 0, w - u(46) - end - reserved, h),
+            rect(u(38), 0, w - u(38) - end - reserved, h),
             &self.title,
-            u(14),
+            u(13),
             self.checked,
             fg,
             false,
@@ -325,22 +354,22 @@ impl Row {
         if hint {
             text(
                 dc,
-                rect(w - end - u(100), 0, u(100), h),
+                rect(w - end - u(87), 0, u(87), h),
                 &self.hint,
                 u(12),
                 false,
-                MUTED,
+                theme::muted(),
                 DT_RIGHT,
             );
         }
         if show_check {
             label(
                 dc,
-                rect(w - u(35), 0, u(22), h),
+                rect(w - u(27), 0, u(22), h),
                 "\u{e73e}",
                 u(14),
                 false,
-                VIOLET,
+                theme::accent(),
                 true,
             );
         }

@@ -1,10 +1,6 @@
 use super::*;
+use crate::theme;
 use tiny_skia::{Color, FilterQuality, Pixmap, PixmapPaint, Transform};
-pub(crate) const INK: u32 = 0x261e35;
-pub(crate) const MUTED: u32 = 0x726b80;
-pub(crate) const VIOLET: u32 = 0x7144ce;
-pub(crate) const LINE: u32 = 0xe5e1ec;
-pub(crate) const WHITE: u32 = 0xffffff;
 pub(crate) fn scale(hwnd: HWND) -> f32 {
     unsafe { windows_sys::Win32::UI::HiDpi::GetDpiForWindow(hwnd).max(96) as f32 / 96. }
 }
@@ -119,7 +115,13 @@ pub(crate) fn logo(dc: HDC, d: i32, x: i32, y: i32) {
         for p in logo.data_mut().as_chunks_mut::<4>().0 {
             p.swap(0, 2);
         }
-        pix.fill(Color::WHITE);
+        let bg = theme::surface();
+        pix.fill(Color::from_rgba8(
+            bg as u8,
+            (bg >> 8) as u8,
+            (bg >> 16) as u8,
+            255,
+        ));
         let s = d as f32 / logo.width() as f32;
         pix.draw_pixmap(
             0,

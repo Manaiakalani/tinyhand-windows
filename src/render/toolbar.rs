@@ -1,7 +1,6 @@
 use super::*;
 pub(super) const BUTTONS: usize = 14;
-const PURPLE: u32 = 0x7144ce;
-const DARK: u32 = 0x483b5a;
+use crate::theme::{self, tone};
 
 pub fn thumbnail(id: usize, library: &crate::custom::Library) -> Pixmap {
     let mut pix = Pixmap::new(96, 96).unwrap();
@@ -51,6 +50,7 @@ pub fn strip(
     let d = (w / (BUTTONS + 3) as f32).min(h * 0.48);
     let (left, y) = ((w - BUTTONS as f32 * d) / 2., h * 0.48);
     StripState {
+        dark: theme::dark(),
         active,
         hover,
         sound,
@@ -61,6 +61,7 @@ pub fn strip(
 
 #[derive(Copy, Clone, PartialEq)]
 struct StripState {
+    dark: bool,
     active: Option<usize>,
     hover: Option<usize>,
     sound: bool,
@@ -77,6 +78,7 @@ pub(super) struct CachedStrip {
 impl StripState {
     fn draw(self, c: &mut PixmapMut, thumbs: &[Pixmap], (left, y, d): (f32, f32, f32)) {
         let Self {
+            dark: _,
             active,
             hover,
             sound,
@@ -98,17 +100,23 @@ impl StripState {
             )
         };
         for i in (1..=7).rev() {
-            body(c, 0.115 + i as f32 * 0.023, 0.07, 0x25163f, 7);
+            body(
+                c,
+                0.115 + i as f32 * 0.023,
+                0.07,
+                tone(0x25163f, 0x000000),
+                7,
+            );
         }
-        body(c, 0.128, 0., 0xdad4e8, 255);
-        body(c, 0.105, 0., 0xfefeff, 255);
+        body(c, 0.128, 0., tone(0xdad4e8, 0x48484e), 255);
+        body(c, 0.105, 0., tone(0xfefeff, 0x212125), 255);
         for slot in [8., 10., 13.] {
             let x = left + slot * d;
             stroke(
                 c,
                 &[pt(x, y - 0.25 * d), pt(x, y + 0.25 * d)],
                 (d * 0.022).max(1.),
-                0xe3dfec,
+                tone(0xe3dfec, 0x414147),
                 255,
             );
         }
@@ -127,17 +135,33 @@ impl StripState {
                 );
             };
             if selected {
-                tile(c, 0.458, 0xc5afff);
-                tile(c, 0.427, if hovered { 0xe0d2ff } else { 0xeee7ff });
+                tile(c, 0.458, tone(0xc5afff, 0x9476dc));
+                tile(
+                    c,
+                    0.427,
+                    if hovered {
+                        tone(0xe0d2ff, 0x514368)
+                    } else {
+                        theme::selection()
+                    },
+                );
             } else if hovered {
-                tile(c, 0.43, if i >= 12 { 0xffe9ed } else { 0xf2edfc });
+                tile(
+                    c,
+                    0.43,
+                    if i >= 12 {
+                        tone(0xffe9ed, 0x492933)
+                    } else {
+                        tone(0xf2edfc, 0x38383f)
+                    },
+                );
             }
             let icon = if hovered && i >= 12 {
-                0xc93553
+                tone(0xc93553, 0xff909d)
             } else if hovered || i == 8 {
-                PURPLE
+                theme::accent()
             } else {
-                DARK
+                tone(0x483b5a, 0xe6e4ed)
             };
             let line = |c: &mut PixmapMut, pts: &[Point]| stroke(c, pts, d * 0.048, icon, 255);
             match i {
@@ -182,7 +206,11 @@ impl StripState {
                 }
                 10 | 11 => {
                     let direction = if i == 10 { 1. } else { -1. };
-                    let color = if history[i - 10] { icon } else { 0xb9b3c5 };
+                    let color = if history[i - 10] {
+                        icon
+                    } else {
+                        tone(0xb9b3c5, 0x777680)
+                    };
                     let point = |x: f32, y: f32| at(x * direction, y);
                     stroke(
                         c,
@@ -238,6 +266,7 @@ impl StripState {
 impl Scene {
     pub(super) fn toolbar(&mut self, c: &mut PixmapMut, hover: Option<usize>) {
         let state = StripState {
+            dark: theme::dark(),
             active: self.favorites.0.iter().position(|&id| id == self.style),
             hover,
             sound: self.sound,

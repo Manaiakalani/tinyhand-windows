@@ -1,4 +1,5 @@
 use super::*;
+pub const APPEARANCE_CHANGED: u32 = WM_APP + 5;
 pub const TRAY: u32 = WM_APP + 1;
 pub const DISPLAY: u32 = WM_APP + 4;
 pub const ACTION: u32 = WM_APP + 2;
@@ -36,6 +37,10 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isiz
             }
             m if m >= 0xc000 && m == RegisterWindowMessageW(w!("TaskbarCreated")) => {
                 tray(hwnd, true);
+                0
+            }
+            WM_SETTINGCHANGE | WM_THEMECHANGED => {
+                PostMessageW(hwnd, APPEARANCE_CHANGED, 0, 0);
                 0
             }
             WM_DISPLAYCHANGE | WM_DPICHANGED => {
