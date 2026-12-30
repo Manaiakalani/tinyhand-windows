@@ -82,6 +82,17 @@ pub fn menu(
         for (i, s) in STYLES.iter().enumerate() {
             item(styles, Action::Style(i), s.name, scene.style == i)
         }
+        if !scene.library.items.is_empty() {
+            let custom = sub("Custom hands");
+            for hand in &scene.library.items {
+                item(
+                    custom,
+                    Action::Style(hand.index()),
+                    &hand.name.replace('&', "&&"),
+                    scene.style == hand.index(),
+                );
+            }
+        }
         let sizes = sub("Size");
         for (i, name) in ["Small", "Medium", "Large"].iter().enumerate() {
             item(sizes, Action::Size(i), name, scene.size == SIZES[i])

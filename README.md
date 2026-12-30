@@ -13,7 +13,7 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Action | Control |
 | --- | --- |
 | Toggle the overlay | Ctrl+Alt+H or click the tray icon |
-| Open Settings | Right-click the tray icon or open **�** and choose **Settings** |
+| Open Settings | Right-click the tray icon or open **…** and choose **Settings** |
 | Temporarily click through | Hold Space while the pointer has focus |
 | Toggle click-through | Ctrl+Alt+P |
 | Undo / redo a stroke | Ctrl+Z / Ctrl+Y or the curved toolbar arrows |
@@ -34,7 +34,19 @@ Settings lets you change the hand, size, ink lifetime, tap sound, Space behavior
 
 Click-through keeps the pointer and ink visible and hides the toolbar. Clicks reach the window underneath. Press the click-through shortcut again or use the tray menu to resume drawing. Undo and redo are local to the focused overlay, so they remain available to other apps.
 
-Undo works on visible strokes on the current display. Redo restarts a stroke�s fade timer. A new stroke discards redo history. Tapping without drawing preserves it. Clear and Esc discard history on all displays. Select **Keep until cleared** to edit drawings without a timer.
+Undo works on visible strokes on the current display. Redo restarts a stroke’s fade timer. A new stroke discards redo history. Tapping without drawing preserves it. Clear and Esc discard history on all displays. Select **Keep until cleared** to edit drawings without a timer.
+
+### Custom hands
+
+Choose **Settings → Import** and select an upward-pointing transparent PNG. Save to copy the file into `%LOCALAPPDATA%\TinyHand\hands` and select it. Cancel leaves the library unchanged. Choose a saved hand from **Custom hands** in the tray menu or from the Pointer list in Settings.
+
+The top edge of the artwork defines the tip. TinyHand stretches a long, narrow stick if detected or adds one below a plain cutout. For best results, keep the fingertip higher than all other details and crop away extra padding. Images can be 8–4096 pixels per side, up to 8,388,608 pixels and 16 MiB. The library holds 50 hands. To remove one, quit TinyHand and move its numbered copy out of the hands folder.
+
+### Ink and startup
+
+- **Ink color** matches the selected pointer by default. Imported hands use purple. Select a preset or choose **Pick** for the Windows color dialog.
+- **Thickness** adapts to the display by default. Choose 1–32 pixels for a fixed width. New strokes use the new settings. Existing strokes and restored strokes keep their original color and width.
+- **Launch TinyHand in the tray when I sign in to Windows** is opt-in. Save to enable or disable it for the current user. This registers the current executable with the Windows Run key. Keep the executable in a stable location. If you move it, disable startup and save, then enable it again from the new location.
 
 ## Automation
 
@@ -49,6 +61,8 @@ Pass a command directly to the executable. Subsequent invocations send commands 
 .\tinyhand.exe off
 .\tinyhand.exe quit
 ```
+
+Use `style/custom-1` for the first imported slot. The styles in `state.json` include the IDs of saved hands.
 
 Also supported are `settings`, `clickthrough` (toggle), `undo`, `redo`, `toggle`, `sound/on`, and `sound/toggle`. The same commands accept a `tinyhand://` prefix as a command-line argument. Windows URL protocol registration is not automatic.
 
@@ -74,9 +88,10 @@ Run these separately from the default suite.
 ```powershell
 cargo test --release --locked frame_times -- --ignored --nocapture
 cargo test --release --locked smoke::desktop -- --ignored
+cargo test --release --locked registry_roundtrip -- --ignored
 ```
 
-The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It excludes Windows composition, live drawing and fading. The desktop test briefly displays a real overlay. It uses a separate window class and temporary settings, skips global shortcuts and checks concurrent startup, settings save and cancel, style changes, click-through hit testing and shutdown.
+The registry test uses a private test key outside the Windows startup locations. The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It excludes Windows composition, live drawing and fading. The desktop test briefly displays a real overlay. It uses a separate window class and temporary settings, skips global shortcuts and checks concurrent startup, settings save and cancel, style changes, click-through hit testing and shutdown.
 
 ### Code layout
 

@@ -92,7 +92,7 @@ impl Cache {
                 for ink in &strokes[prefix..completed] {
                     ink.draw(
                         &mut layer.as_mut(),
-                        width,
+                        ink.width(width),
                         (remaining(ink) * 510.).min(255.) as u8,
                     );
                 }
@@ -119,6 +119,7 @@ impl Cache {
         self.pointer = [None; 2];
         self.live = None;
         if let Some(ink) = strokes.get(completed) {
+            let width = ink.width(width);
             ink.draw(c, width, 255);
             // Include round caps, arrow wings and constrained square corners.
             self.live = Rect::from_points(&ink.path())

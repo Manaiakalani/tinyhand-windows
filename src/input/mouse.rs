@@ -32,9 +32,10 @@ impl App {
             }
             s.press = 1.;
             s.strokes.push(Ink {
+                thickness: s.thickness,
                 points: vec![p],
                 mods: mods(),
-                color: STYLES[s.style].color,
+                color: s.color(),
                 done: None,
             });
             self.play();

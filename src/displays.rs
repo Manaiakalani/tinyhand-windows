@@ -38,6 +38,7 @@ mod tests {
     fn switch_resize_clear() {
         let mut displays = Drawings::default();
         let stroke = Ink {
+            thickness: 0,
             points: vec![Point::from_xy(20., 50.)],
             mods: Default::default(),
             color: 0,

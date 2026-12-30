@@ -54,6 +54,9 @@ fn stroke(c: &mut PixmapMut, pts: &[Point], width: f32, color: u32, a: u8) {
 pub struct Scene {
     cache: Cache,
     pub hand: Option<Hand>,
+    pub library: crate::custom::Library,
+    pub ink_color: Option<u32>,
+    pub thickness: u8,
     pub thumbs: Vec<Option<Hand>>,
     pub strokes: Vec<Ink>,
     pub redo: Vec<Ink>,
@@ -71,6 +74,9 @@ impl Scene {
         Self {
             cache: Cache::default(),
             hand: Hand::load(style),
+            library: Default::default(),
+            ink_color: None,
+            thickness: 0,
             thumbs: PINNED.iter().map(|&id| Hand::load(id)).collect(),
             strokes: vec![],
             redo: vec![],
@@ -83,6 +89,25 @@ impl Scene {
             style,
             sound: true,
         }
+    }
+    pub fn select(&mut self, index: usize) -> Result<(), String> {
+        let hand = if index < STYLES.len() {
+            Hand::load(index)
+        } else {
+            Some(
+                self.library
+                    .get(index)
+                    .ok_or("This custom hand is no longer available.")?
+                    .hand()?,
+            )
+        };
+        self.style = index;
+        self.hand = hand;
+        Ok(())
+    }
+    pub fn color(&self) -> u32 {
+        self.ink_color
+            .unwrap_or_else(|| STYLES.get(self.style).unwrap_or(&STYLES[0]).color)
     }
     pub fn finish_stroke(&mut self) {
         if let Some(ink) = self.strokes.last_mut().filter(|i| i.done.is_none()) {
@@ -164,6 +189,7 @@ mod tests {
     #[test]
     fn square_up_left() {
         let ink = Ink {
+            thickness: 0,
             points: vec![Point::from_xy(70., 70.), Point::from_xy(60., 20.)],
             mods: Mods {
                 shift: true,
@@ -180,6 +206,7 @@ mod tests {
         let mut scene = Scene::new(0);
         scene.pos = Point::from_xy(330., 170.);
         scene.strokes.push(Ink {
+            thickness: 0,
             points: vec![Point::from_xy(145., 260.), scene.pos],
             mods: Mods {
                 alt: true,

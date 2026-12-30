@@ -53,7 +53,7 @@ fn desktop() {
             .spawn()
             .unwrap()
     };
-    let mut children = Children((0..6).map(|_| launch("off")).collect());
+    let mut children = Children((0..6).map(|_| launch("--startup")).collect());
     let state = dir.join("TinyHand/state.json");
     let read = || {
         fs::read(&state)
@@ -83,9 +83,28 @@ fn desktop() {
         });
         unsafe {
             SendDlgItemMessageW(dialog(), 200, CB_SETCURSEL, letter, 0);
+            SendDlgItemMessageW(
+                dialog(),
+                18,
+                CB_SETCURSEL,
+                if command == IDOK { 6 } else { 3 },
+                0,
+            );
+            SendDlgItemMessageW(
+                dialog(),
+                20,
+                CB_SETCURSEL,
+                if command == IDOK { 12 } else { 1 },
+                0,
+            );
             PostMessageW(dialog(), WM_COMMAND, command as usize, 0);
         }
-        until(|| dialog().is_null() && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J");
+        until(|| {
+            dialog().is_null()
+                && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J"
+                && read()["inkThickness"] == 12
+                && read()["inkColor"] == "#2F86F0"
+        });
     }
     for (command, active, pass) in [
         ("on", true, false),

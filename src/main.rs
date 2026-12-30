@@ -3,6 +3,7 @@ mod actions;
 mod app;
 mod catalog;
 mod config;
+mod custom;
 mod displays;
 mod input;
 mod platform;
@@ -59,6 +60,9 @@ fn run(action: Option<Action>) {
         };
         let existing = FindWindowW(CLASS, null());
         if !existing.is_null() {
+            if action == Some(Action::Startup) {
+                return;
+            }
             if PostMessageW(existing, ACTION, action.unwrap_or(Action::Toggle).id(), 0) == 0 {
                 ShowError::display("Could not contact the running TinyHand instance.")
             }

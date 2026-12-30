@@ -4,6 +4,7 @@ pub const TIMES: [f32; 3] = [3., 10., 0.];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
+    Startup,
     Settings,
     Pass,
     Undo,
@@ -28,6 +29,7 @@ impl Action {
             .unwrap_or(arg)
             .trim_end_matches('/');
         Some(match arg {
+            "--startup" => Startup,
             "settings" => Settings,
             "clickthrough" => Pass,
             "undo" => Undo,
@@ -40,6 +42,13 @@ impl Action {
             "on" => Show,
             "sound/on" => Sound(true),
             "sound/off" => Sound(false),
+            s if s.starts_with("style/custom-") => {
+                let n = s.strip_prefix("style/custom-")?.parse::<usize>().ok()?;
+                if !(1..=crate::custom::LIMIT).contains(&n) {
+                    return None;
+                }
+                Style(STYLES.len() + n - 1)
+            }
             _ => Style(
                 STYLES
                     .iter()
@@ -50,6 +59,7 @@ impl Action {
     // Numeric IDs exist only at the native menu and cross-process message boundaries.
     pub fn id(self) -> usize {
         match self {
+            Startup => 34,
             Settings => 30,
             Pass => 31,
             Undo => 32,
@@ -70,6 +80,7 @@ impl Action {
     }
     pub fn decode(id: usize) -> Option<Self> {
         Some(match id {
+            34 => Startup,
             30 => Settings,
             31 => Pass,
             32 => Undo,
@@ -83,7 +94,7 @@ impl Action {
             7 | 8 => Sound(id == 7),
             i if (10..10 + SIZES.len()).contains(&i) => Size(i - 10),
             i if (20..20 + TIMES.len()).contains(&i) => Fade(i - 20),
-            i if (100..100 + STYLES.len()).contains(&i) => Style(i - 100),
+            i if (100..100 + STYLES.len() + crate::custom::LIMIT).contains(&i) => Style(i - 100),
             i if (200..200 + SOUNDS.len()).contains(&i) => Effect(i - 200),
             _ => return None,
         })
@@ -94,6 +105,9 @@ mod tests {
     use super::*;
     #[test]
     fn commands() {
+        assert_eq!(Action::parse("style/custom-1"), Some(Style(37)));
+        assert_eq!(Action::parse("style/custom-0"), None);
+        assert_eq!(Action::parse("style/custom-51"), None);
         assert_eq!(Action::parse("tinyhand://style/laser"), Some(Style(36)));
         assert_eq!(Action::parse("tinyhand://off/"), Some(Hide));
         assert_eq!(Action::parse("sound/toggle"), Some(ToggleSound));
@@ -108,7 +122,7 @@ mod tests {
                 assert_eq!(action.id(), id)
             }
         }
-        for id in [0, 13, 23, 137, 215, usize::MAX] {
+        for id in [0, 13, 23, 187, 215, usize::MAX] {
             assert_eq!(Action::decode(id), None)
         }
     }

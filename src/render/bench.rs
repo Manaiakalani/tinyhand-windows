@@ -12,6 +12,7 @@ fn frame_times() {
                 while scene.strokes.len() < n {
                     let y = 100. + scene.strokes.len() as f32 * 15.;
                     scene.strokes.push(Ink {
+                        thickness: 0,
                         points: (0..200)
                             .map(|i| {
                                 Point::from_xy(

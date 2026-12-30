@@ -26,9 +26,17 @@ pub struct Ink {
     pub points: Vec<Point>,
     pub mods: Mods,
     pub color: u32,
+    pub thickness: u8,
     pub done: Option<Instant>,
 }
 impl Ink {
+    pub(super) fn width(&self, auto: f32) -> f32 {
+        if self.thickness == 0 {
+            auto
+        } else {
+            self.thickness as f32
+        }
+    }
     pub(super) fn path(&self) -> InkPath<'_> {
         let a = self.points[0];
         let mut b = *self.points.last().unwrap();

@@ -30,7 +30,9 @@ impl App {
         let mut config = Config::open();
         let (scene, sound) = config.load().unwrap_or_else(|err| {
             ShowError::display(&format!("Could not load settings: {err}. Using defaults."));
-            crate::config::decode(serde_json::Value::Null)
+            let (mut scene, sound) = crate::config::decode(serde_json::Value::Null);
+            scene.library = config.library();
+            (scene, sound)
         });
         Self {
             hwnd,
@@ -172,6 +174,10 @@ impl App {
         }
         unregister(self.hwnd, 0..COUNT);
         let options = settings::Options {
+            library: self.scene.library.clone(),
+            ink_color: self.scene.ink_color,
+            thickness: self.scene.thickness,
+            startup: startup::enabled().ok(),
             style: self.scene.style,
             size: SIZES
                 .iter()
@@ -193,9 +199,13 @@ impl App {
             self.scene.fade = TIMES[o.fade];
             self.scene.sound = o.sound;
             self.sound = o.effect;
-            if self.scene.style != o.style {
-                self.scene.style = o.style;
-                self.scene.hand = Hand::load(o.style);
+            self.scene.library = o.library;
+            self.scene.ink_color = o.ink_color;
+            self.scene.thickness = o.thickness;
+            if self.scene.style != o.style
+                && let Err(e) = self.scene.select(o.style)
+            {
+                ShowError::display(&e)
             }
             self.warned = false;
         }
@@ -266,6 +276,7 @@ impl App {
     pub fn act(&mut self, action: Action) {
         use Action::*;
         match action {
+            Startup => {}
             Settings => self.settings(),
             Pass => {
                 if self.surface.is_none() {
@@ -302,9 +313,11 @@ impl App {
             Size(i) => self.scene.size = SIZES[i],
             Fade(i) => self.scene.fade = TIMES[i],
             Style(i) => {
-                if self.scene.style != i {
-                    self.scene.hand = Hand::load(i);
-                    self.scene.style = i;
+                if self.scene.style != i
+                    && let Err(e) = self.scene.select(i)
+                {
+                    ShowError::display(&e);
+                    return;
                 }
                 self.show()
             }

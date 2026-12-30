@@ -44,6 +44,9 @@ impl Config {
             hold_space: true,
         }
     }
+    pub fn library(&self) -> crate::custom::Library {
+        crate::custom::Library::load(&self.dir)
+    }
     pub fn load(&mut self) -> io::Result<(Scene, usize)> {
         let path = self.dir.join("settings.json");
         let v = match fs::read(path) {
@@ -62,12 +65,24 @@ impl Config {
         };
         self.shortcuts = Shortcuts::load(&v["shortcuts"]);
         self.hold_space = v["holdSpace"].as_bool().unwrap_or(true);
-        Ok(decode(v))
+        let slot = v["style"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("custom-"))
+            .and_then(|s| s.parse::<usize>().ok())
+            .filter(|s| (1..=crate::custom::LIMIT).contains(s));
+        let (mut scene, sound) = decode(v);
+        scene.library = self.library();
+        if let Some(index) = slot {
+            let _ = scene.select(STYLES.len() + index - 1);
+        }
+        Ok((scene, sound))
     }
     pub fn save(&mut self, s: &Scene, sound: usize, active: bool) -> io::Result<()> {
         fs::create_dir_all(&self.dir)?;
         let mut state = json!({
-            "style": STYLES[s.style].id,
+            "style": if let Some(custom)=s.library.get(s.style){custom.id()}else{STYLES[s.style].id.to_string()},
+            "inkColor":s.ink_color.map(|c|format!("#{c:06X}")),
+            "inkThickness":s.thickness,
             "soundOn": s.sound,
             "effect": SOUNDS[sound].0,
             "size": s.size,
@@ -90,6 +105,12 @@ impl Config {
                         "type": if s.image.is_empty() {"laser"} else {"hand"}
                     })
                 })
+                .chain(
+                    s.library
+                        .items
+                        .iter()
+                        .map(|item| json!({"id":item.id(),"name":item.name,"type":"custom"})),
+                )
                 .collect(),
         );
 
@@ -101,6 +122,12 @@ impl Config {
 }
 pub fn decode(v: Value) -> (Scene, usize) {
     let mut scene = Scene::new(STYLES.iter().position(|s| v["style"] == s.id).unwrap_or(0));
+    scene.ink_color = v["inkColor"]
+        .as_str()
+        .and_then(|s| s.strip_prefix('#'))
+        .filter(|s| s.len() == 6)
+        .and_then(|s| u32::from_str_radix(s, 16).ok());
+    scene.thickness = v["inkThickness"].as_u64().filter(|&n| n <= 32).unwrap_or(0) as u8;
     scene.sound = v["soundOn"].as_bool().unwrap_or(true);
     if let Some(&size) = SIZES
         .iter()
@@ -139,8 +166,12 @@ mod tests {
         assert_eq!((scene.style, scene.size, scene.fade), (0, 0.13, 3.));
         config.save(&scene, sound, true).unwrap();
         scene.sound = false;
+        scene.ink_color = Some(0x013579);
+        scene.thickness = 14;
         config.save(&scene, sound, false).unwrap();
-        assert!(!config.load().unwrap().0.sound);
+        let (saved, _) = config.load().unwrap();
+        assert!(!saved.sound);
+        assert_eq!((saved.ink_color, saved.thickness), (Some(0x013579), 14));
         let state: Value =
             serde_json::from_slice(&fs::read(dir.join("state.json")).unwrap()).unwrap();
         assert_eq!(state["active"], false);
