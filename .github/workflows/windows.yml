@@ -1,0 +1,27 @@
+name: Windows Rust
+on:
+  push:
+    branches: [windows-rust]
+  pull_request:
+    branches: [windows-rust]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo fmt --check
+      - run: cargo clippy --release --locked --all-targets -- -D warnings
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TinyHand-Windows-x64
+          path: |
+            target/release/tinyhand.exe
+            LICENSE
+            README.md

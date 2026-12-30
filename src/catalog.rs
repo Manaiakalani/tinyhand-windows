@@ -1,0 +1,81 @@
+pub struct Style {
+    pub id: &'static str,
+    pub name: &'static str,
+    pub color: u32,
+    pub image: &'static [u8],
+}
+macro_rules! hand {
+    ($id:literal,$name:literal,$ink:expr) => {
+        Style {
+            id: $id,
+            name: $name,
+            color: $ink,
+            image: include_bytes!(concat!("../assets/hand_", $id, ".png")),
+        }
+    };
+}
+pub static STYLES: &[Style] = &[
+    hand!("lavender", "Lavender toy", 0x8754F2),
+    hand!("glove", "Cursor glove", 0x8754F2),
+    hand!("coral", "Coral vinyl", 0xFF291F),
+    hand!("plush", "Plush", 0x2F86F0),
+    hand!("robot", "Robot", 0x16A87A),
+    hand!("pink", "Bubblegum", 0xEE4F98),
+    hand!("blue", "Sky", 0x2F86F0),
+    hand!("mint", "Mint", 0x16A87A),
+    hand!("lemon", "Lemon", 0xF2B705),
+    hand!("black", "Midnight", 0x1D1D21),
+    hand!("chrome", "Chrome", 0x6B7380),
+    hand!("holo", "Holo", 0x8754F2),
+    hand!("fuzzy", "Fuzzy", 0x8754F2),
+    hand!("wood", "Wood", 0x9A5E2C),
+    hand!("marble", "Marble", 0x6B7380),
+    hand!("terrazzo", "Terrazzo", 0xF0561D),
+    hand!("glass", "Glass", 0x1597E5),
+    hand!("jelly", "Jelly", 0xA33FE6),
+    hand!("pastel", "Pastel", 0xEE4F98),
+    hand!("pixel", "Pixel", 0x1D1D21),
+    hand!("lowpoly", "Low poly", 0x8754F2),
+    hand!("knit", "Knit", 0x8754F2),
+    hand!("skeleton", "Skeleton", 0x9A5E2C),
+    hand!("astro", "Astronaut", 0x2F86F0),
+    hand!("space", "Space", 0xFF291F),
+    hand!("monster", "Monster", 0x3E9E2E),
+    hand!("water", "Water", 0x1597E5),
+    hand!("lava", "Lava", 0xF0561D),
+    hand!("grass", "Grass", 0x3E9E2E),
+    hand!("cactus", "Cactus", 0x3E9E2E),
+    hand!("choco", "Chocolate", 0x9A5E2C),
+    hand!("cloud", "Cloud", 0x2F86F0),
+    hand!("mech", "Mech", 0xF0561D),
+    hand!("neon", "Neon", 0xE0309A),
+    hand!("leaf", "Leaf", 0x3E9E2E),
+    hand!("cookie", "Gingerbread", 0x9A5E2C),
+    Style {
+        id: "laser",
+        name: "Laser dot",
+        color: 0xff291f,
+        image: &[],
+    },
+];
+pub const PINNED: [usize; 8] = [0, 1, 2, 3, 4, 36, 5, 6];
+pub static SOUNDS: &[(&str, &[u8])] = &[
+    ("blip", include_bytes!("../assets/sounds/tap_blip.wav")),
+    ("boop", include_bytes!("../assets/sounds/tap_boop.wav")),
+    ("chirp", include_bytes!("../assets/sounds/tap_chirp.wav")),
+    ("clack", include_bytes!("../assets/sounds/tap_clack.wav")),
+    ("click", include_bytes!("../assets/sounds/tap_click.wav")),
+    ("coin", include_bytes!("../assets/sounds/tap_coin.wav")),
+    ("pew", include_bytes!("../assets/sounds/tap_pew.wav")),
+    ("pop", include_bytes!("../assets/sounds/tap_pop.wav")),
+    ("quack", include_bytes!("../assets/sounds/tap_quack.wav")),
+    ("snap", include_bytes!("../assets/sounds/tap_snap.wav")),
+    ("squeak", include_bytes!("../assets/sounds/tap_squeak.wav")),
+    ("thock", include_bytes!("../assets/sounds/tap_thock.wav")),
+    ("tock", include_bytes!("../assets/sounds/tap_tock.wav")),
+    (
+        "typewriter",
+        include_bytes!("../assets/sounds/tap_typewriter.wav"),
+    ),
+    ("wood", include_bytes!("../assets/sounds/tap_wood.wav")),
+];
