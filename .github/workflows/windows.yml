@@ -1,9 +1,9 @@
 name: Windows Rust
 on:
   push:
-    branches: [windows-rust]
+    branches: [main]
   pull_request:
-    branches: [windows-rust]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
