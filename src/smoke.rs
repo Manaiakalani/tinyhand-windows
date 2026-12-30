@@ -1,0 +1,103 @@
+//! Opt-in Windows desktop test. Test binaries have a separate window class
+//! and never register global shortcuts or interact with production settings.
+use super::*;
+use serde_json::Value;
+use std::{
+    env, fs,
+    process::{Child, Command},
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+#[test]
+#[ignore = "child process for the desktop test"]
+fn child() {
+    let Ok(command) = env::var("TINYHAND_TEST_COMMAND") else {
+        return;
+    };
+    assert!(env::var_os("LOCALAPPDATA").is_some());
+    run(Action::parse(&command));
+}
+
+fn until(mut ready: impl FnMut() -> bool) {
+    let start = Instant::now();
+    while !ready() {
+        assert!(
+            start.elapsed() < Duration::from_secs(6),
+            "Timed out waiting for test window"
+        );
+        sleep(Duration::from_millis(25));
+    }
+}
+struct Children(Vec<Child>);
+impl Drop for Children {
+    fn drop(&mut self) {
+        for child in &mut self.0 {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+    }
+}
+#[test]
+#[ignore = "briefly shows a real overlay on the Windows desktop"]
+fn desktop() {
+    assert!(unsafe { FindWindowW(CLASS, null()) }.is_null());
+    let dir = env::temp_dir().join(format!("tinyhand-desktop-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let launch = |cmd: &str| {
+        Command::new(env::current_exe().unwrap())
+            .args(["--exact", "smoke::child", "--ignored"])
+            .env("TINYHAND_TEST_COMMAND", cmd)
+            .env("LOCALAPPDATA", &dir)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap()
+    };
+    let mut children = Children((0..6).map(|_| launch("off")).collect());
+    let state = dir.join("TinyHand/state.json");
+    let read = || {
+        fs::read(&state)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            .unwrap_or_default()
+    };
+    until(|| {
+        read()["active"] == false
+            && children
+                .0
+                .iter_mut()
+                .filter_map(|c| c.try_wait().unwrap())
+                .count()
+                == 5
+    });
+    let hwnd = unsafe { FindWindowW(CLASS, null()) };
+    assert!(!hwnd.is_null());
+    let pid = read()["pid"].as_u64().unwrap();
+    for (command, active) in [("on", true), ("style/laser", true), ("off", false)] {
+        children.0.push(launch(command));
+        until(|| {
+            let data = read();
+            data["pid"] == pid
+                && data["active"] == active
+                && (command != "style/laser" || data["style"] == "laser")
+                && (unsafe { IsWindowVisible(hwnd) } != 0) == active
+                && (unsafe { WindowFromPoint(cursor()) } == hwnd) == active
+        });
+        if command == "on" {
+            unsafe {
+                PostMessageW(hwnd, WM_DISPLAYCHANGE, 0, 0);
+            }
+        }
+    }
+    children.0.push(launch("quit"));
+    until(|| {
+        children
+            .0
+            .iter_mut()
+            .all(|c| c.try_wait().unwrap().is_some())
+    });
+    assert!(!state.exists());
+    fs::remove_file(dir.join("TinyHand/settings.json")).unwrap();
+    fs::remove_dir(dir.join("TinyHand")).unwrap();
+    fs::remove_dir(dir).unwrap();
+}

@@ -1,0 +1,146 @@
+use crate::{
+    actions::{SIZES, TIMES},
+    catalog::*,
+    render::Scene,
+};
+use serde_json::{Value, json};
+use std::{
+    fs::{self, File},
+    io::{self, Write},
+    path::{Path, PathBuf},
+};
+
+fn atomic(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let temp = path.with_extension(format!("{}.tmp", std::process::id()));
+    let result = (|| {
+        let mut file = File::create(&temp)?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&temp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(temp);
+    }
+    result
+}
+pub struct Config {
+    dir: PathBuf,
+    previous: String,
+}
+impl Config {
+    pub fn open() -> Self {
+        let dir = PathBuf::from(
+            std::env::var_os("LOCALAPPDATA").unwrap_or_else(|| std::env::temp_dir().into()),
+        )
+        .join("TinyHand");
+        Self {
+            dir,
+            previous: String::new(),
+        }
+    }
+    pub fn load(&self) -> io::Result<(Scene, usize)> {
+        let path = self.dir.join("settings.json");
+        let v = match fs::read(path) {
+            Ok(bytes) => match serde_json::from_slice(&bytes) {
+                Ok(value) => value,
+                Err(e) => {
+                    let backup = self
+                        .dir
+                        .join(format!("settings.invalid.{}.json", std::process::id()));
+                    fs::write(&backup, &bytes)?;
+                    return Err(e.into());
+                }
+            },
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Value::Null,
+            Err(e) => return Err(e),
+        };
+        Ok(decode(v))
+    }
+    pub fn save(&mut self, s: &Scene, sound: usize, active: bool) -> io::Result<()> {
+        fs::create_dir_all(&self.dir)?;
+        let mut state = json!({
+            "style": STYLES[s.style].id,
+            "soundOn": s.sound,
+            "effect": SOUNDS[sound].0,
+            "size": s.size,
+            "fade": s.fade
+        });
+        let settings = state.to_string();
+        if self.previous != settings {
+            atomic(&self.dir.join("settings.json"), settings.as_bytes())?;
+            self.previous = settings;
+        }
+        state["pid"] = json!(std::process::id());
+        state["active"] = json!(active);
+        state["styles"] = Value::Array(
+            STYLES
+                .iter()
+                .map(|s| {
+                    json!({
+                        "id": s.id, "name": s.name,
+                        "type": if s.image.is_empty() {"laser"} else {"hand"}
+                    })
+                })
+                .collect(),
+        );
+
+        atomic(&self.dir.join("state.json"), state.to_string().as_bytes())
+    }
+    pub fn cleanup(&self) {
+        let _ = fs::remove_file(self.dir.join("state.json"));
+    }
+}
+pub fn decode(v: Value) -> (Scene, usize) {
+    let mut scene = Scene::new(STYLES.iter().position(|s| v["style"] == s.id).unwrap_or(0));
+    scene.sound = v["soundOn"].as_bool().unwrap_or(true);
+    if let Some(&size) = SIZES
+        .iter()
+        .find(|&&x| v["size"].as_f64().map(|f| f as f32) == Some(x))
+    {
+        scene.size = size
+    }
+    if let Some(&fade) = TIMES
+        .iter()
+        .find(|&&x| v["fade"].as_f64().map(|f| f as f32) == Some(x))
+    {
+        scene.fade = fade
+    }
+    let sound = SOUNDS
+        .iter()
+        .position(|s| s.0 == v["effect"].as_str().unwrap_or("thock"))
+        .unwrap_or(0);
+
+    (scene, sound)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn roundtrip() {
+        let dir = std::env::temp_dir().join(format!("tinyhand-test-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let mut config = Config {
+            dir: dir.clone(),
+            previous: String::new(),
+        };
+        let (mut scene, sound) =
+            decode(json!({"style":"unknown","size":999,"fade":-3,"effect":"invalid"}));
+        assert_eq!((scene.style, scene.size, scene.fade), (0, 0.13, 3.));
+        config.save(&scene, sound, true).unwrap();
+        scene.sound = false;
+        config.save(&scene, sound, false).unwrap();
+        assert!(!config.load().unwrap().0.sound);
+        let state: Value =
+            serde_json::from_slice(&fs::read(dir.join("state.json")).unwrap()).unwrap();
+        assert_eq!(state["active"], false);
+        config.cleanup();
+        fs::write(dir.join("settings.json"), b"{").unwrap();
+        assert!(config.load().is_err());
+        let backup = dir.join(format!("settings.invalid.{}.json", std::process::id()));
+        assert_eq!(fs::read(&backup).unwrap(), b"{");
+        fs::remove_file(backup).unwrap();
+        fs::remove_file(dir.join("settings.json")).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+}

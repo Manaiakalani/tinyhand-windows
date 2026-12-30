@@ -22,7 +22,7 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Choose any hand, laser, size, fade time or sound | Right-click the overlay or the tray icon, or click **…** |
 | Quit the process | Choose **Quit TinyHand** from the menu |
 
-The overlay captures mouse clicks on the current monitor. Switching monitors moves the overlay and clears existing ink. A shortcut reserved by another app may be unavailable. The toolbar and tray menu remain usable.
+The overlay captures mouse clicks on the current monitor. The overlay follows the cursor between monitors. Each display keeps its own drawing while the overlay is on. Ink continues to age off-screen. Clear and Esc remove ink from all displays. Display resolution changes scale the drawing to the new dimensions. A shortcut reserved by another app may be unavailable. The toolbar and tray menu remain usable.
 
 ## Automation
 
@@ -54,6 +54,24 @@ cargo clippy --release --locked --all-targets -- -D warnings
 ```
 
 Set `$env:TINYHAND_PREVIEW = "1"` before running tests to render a sample frame to `target/preview.png`.
+
+### Verification
+
+Run these separately from the default suite.
+
+```powershell
+cargo test --release --locked frame_times -- --ignored --nocapture
+cargo test --release --locked smoke::desktop -- --ignored
+```
+
+The benchmark measures the median of 35 CPU-rendered frames at 1080p and 4K with 0, 10 and 50 persistent 200-point strokes. It excludes Windows composition, live drawing and fading. The desktop test briefly displays a real overlay. It uses a separate window class and temporary settings, skips global shortcuts and checks concurrent startup, style changes, pointer hit testing and shutdown.
+
+### Code layout
+
+- `main.rs` dispatches Windows messages. `actions.rs` converts CLI commands and native IDs into typed actions.
+- `app.rs` coordinates the overlay. `displays.rs` holds inactive monitors' ink and `config.rs` writes settings and state through temporary files.
+- `input/` handles shortcuts and drawing gestures. `platform/` owns the Win32 window, tray, audio and startup lock.
+- `render/` measures and paints hands, draws ink and the toolbar, and restores changed regions from a cached ink layer. A new display surface invalidates the cache. One 4K ink layer adds about 32 MiB while ink is present.
 
 ## Port status
 

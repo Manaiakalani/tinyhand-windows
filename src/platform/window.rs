@@ -1,20 +1,10 @@
-use crate::{catalog::*, render::*};
-use std::{
-    mem::size_of,
-    ptr::{null, null_mut},
-};
-use tiny_skia::{PixmapMut, Point};
-use windows_sys::{
-    Win32::{
-        Foundation::*,
-        Graphics::Gdi::*,
-        UI::{Shell::*, WindowsAndMessaging::*},
-    },
-    core::w,
-};
-
+use super::*;
 pub const TRAY: u32 = WM_APP + 1;
+pub const DISPLAY: u32 = WM_APP + 4;
 pub const ACTION: u32 = WM_APP + 2;
+#[cfg(test)]
+pub const CLASS: *const u16 = w!("TinyHand.Rust.Smoke");
+#[cfg(not(test))]
 pub const CLASS: *const u16 = w!("TinyHand.Rust.Windows");
 pub fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
@@ -47,12 +37,12 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, w: usize, l: isize) -> isiz
                 tray(hwnd, true);
                 0
             }
-            WM_DISPLAYCHANGE => {
-                PostMessageW(hwnd, ACTION, 4, 0);
+            WM_DISPLAYCHANGE | WM_DPICHANGED => {
+                PostMessageW(hwnd, DISPLAY, 0, 0);
                 0
             }
             WM_CLOSE => {
-                PostMessageW(hwnd, ACTION, 5, 0);
+                PostMessageW(hwnd, ACTION, Action::Quit.id(), 0);
                 0
             }
             WM_SETCURSOR => 1,
@@ -87,34 +77,8 @@ pub unsafe fn window() -> HWND {
         )
     }
 }
-pub fn tray(hwnd: HWND, add: bool) -> bool {
-    unsafe {
-        let logo = include_bytes!("../.github/logo.png");
-        let mut data = NOTIFYICONDATAW {
-            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: hwnd,
-            uID: 1,
-            uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP,
-            uCallbackMessage: WM_APP + 3,
-            ..Default::default()
-        };
-        if add {
-            data.hIcon =
-                CreateIconFromResourceEx(logo.as_ptr(), logo.len() as u32, 1, 0x30000, 32, 32, 0);
-            if data.hIcon.is_null() {
-                data.hIcon = CopyIcon(LoadIconW(null_mut(), IDI_HAND))
-            }
-            let tip = wide("TinyHand  •  Ctrl+Alt+H");
-            data.szTip[..tip.len()].copy_from_slice(&tip);
-        }
-        let ok = Shell_NotifyIconW(if add { NIM_ADD } else { NIM_DELETE }, &data);
-        if add && !data.hIcon.is_null() {
-            DestroyIcon(data.hIcon);
-        }
-        ok != 0
-    }
-}
 pub struct Surface {
+    pub device: [u16; 32],
     dc: HDC,
     bmp: HBITMAP,
     bits: *mut u8,
@@ -130,7 +94,24 @@ impl Drop for Surface {
     }
 }
 impl Surface {
-    pub fn new(rect: RECT) -> Option<Self> {
+    pub fn new(pos: POINT) -> Option<Self> {
+        let mut info = MONITORINFOEXW::default();
+        info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+        if unsafe {
+            GetMonitorInfoW(
+                MonitorFromPoint(pos, MONITOR_DEFAULTTONEAREST),
+                &mut info.monitorInfo,
+            )
+        } == 0
+        {
+            return None;
+        }
+        let device = info.szDevice;
+        let rect = info.monitorInfo.rcMonitor;
+        if rect.right <= rect.left || rect.bottom <= rect.top {
+            return None;
+        }
+
         unsafe {
             let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
             let info = BITMAPINFO {
@@ -148,6 +129,7 @@ impl Surface {
             let mut bits = null_mut();
             let bmp = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut bits, null_mut(), 0);
             let surface = Self {
+                device,
                 dc,
                 bmp,
                 bits: bits.cast(),
@@ -157,7 +139,7 @@ impl Surface {
                 },
                 size: SIZE { cx: w, cy: h },
             };
-            if dc.is_null() || bmp.is_null() || SelectObject(dc, bmp).is_null() {
+            if dc.is_null() || bmp.is_null() || bits.is_null() || SelectObject(dc, bmp).is_null() {
                 return None;
             }
             Some(surface)
@@ -193,90 +175,3 @@ impl Surface {
         }
     }
 }
-pub fn monitor(p: POINT) -> RECT {
-    unsafe {
-        let mut info = MONITORINFO {
-            cbSize: size_of::<MONITORINFO>() as u32,
-            ..Default::default()
-        };
-        GetMonitorInfoW(MonitorFromPoint(p, MONITOR_DEFAULTTONEAREST), &mut info);
-        info.rcMonitor
-    }
-}
-pub fn menu(hwnd: HWND, active: bool, scene: &Scene, sound: usize) -> usize {
-    unsafe {
-        arrow(true);
-        let root = CreatePopupMenu();
-        let item = |m, id, label: &str, check: bool| {
-            AppendMenuW(
-                m,
-                if check { MF_CHECKED } else { MF_STRING },
-                id,
-                wide(label).as_ptr(),
-            );
-        };
-        let sub = |label: &str| {
-            let m = CreatePopupMenu();
-            AppendMenuW(root, MF_POPUP, m as usize, wide(label).as_ptr());
-            m
-        };
-        item(
-            root,
-            1,
-            if active {
-                "Hide pointer\tEsc"
-            } else {
-                "Show pointer\tCtrl+Alt+H"
-            },
-            false,
-        );
-        let styles = sub("Pointer");
-        for (i, s) in STYLES.iter().enumerate() {
-            let key = PINNED
-                .iter()
-                .position(|&p| p == i)
-                .map_or(String::new(), |k| format!("\tCtrl+Alt+{}", k + 1));
-            item(
-                styles,
-                100 + i,
-                &format!("{}{key}", s.name),
-                scene.style == i,
-            )
-        }
-        let sizes = sub("Size");
-        for (i, name) in ["Small", "Medium", "Large"].iter().enumerate() {
-            item(sizes, 10 + i, name, scene.size == SIZES[i])
-        }
-        let times = sub("Fade ink");
-        for (i, name) in ["After 3 seconds", "After 10 seconds", "Keep until cleared"]
-            .iter()
-            .enumerate()
-        {
-            item(times, 20 + i, name, scene.fade == TIMES[i])
-        }
-        item(root, 3, "Tap sound", scene.sound);
-        let sounds = sub("Sound effect");
-        for (i, (name, _)) in SOUNDS.iter().enumerate() {
-            item(sounds, 200 + i, name, i == sound)
-        }
-        item(root, 2, "Clear ink\tCtrl+Alt+X", false);
-        AppendMenuW(root, MF_SEPARATOR, 0, null());
-        item(root, 5, "Quit TinyHand", false);
-        let p = cursor();
-        SetForegroundWindow(hwnd);
-        let id = TrackPopupMenu(
-            root,
-            TPM_RETURNCMD | TPM_RIGHTBUTTON,
-            p.x,
-            p.y,
-            0,
-            hwnd,
-            null(),
-        );
-        PostMessageW(hwnd, WM_NULL, 0, 0);
-        DestroyMenu(root);
-        id as usize
-    }
-}
-pub const SIZES: [f32; 3] = [0.08, 0.13, 0.20];
-pub const TIMES: [f32; 3] = [3., 10., 0.];
