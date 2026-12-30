@@ -265,7 +265,7 @@ impl Theme {
                         DeleteObject(clip);
                     }
                 }
-                620..=633 => {
+                620..=SNAP => {
                     let checked = SendMessageW(child, BM_GETCHECK, 0, 0) == 1;
                     let side = u(17);
                     let tile = rect(u(1), (h - side) / 2, side, side);
@@ -313,6 +313,9 @@ impl Theme {
                 PREVIEW => self.preview(dc, hwnd, area, o, s),
                 NOTE => {
                     let text = match self.tab.get() {
+                        TOOLBAR_TAB if o.layout.auto_hide => {
+                            "Hover over the dotted grip to reveal the toolbar. Drag it to move."
+                        }
                         TOOLBAR_TAB => {
                             "Drag the dotted grip to move the toolbar. Uncheck to hide buttons."
                         }

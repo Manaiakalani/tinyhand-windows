@@ -6,6 +6,8 @@ use crate::theme::{self, Mode};
 const THEME: i32 = 23;
 const TOOLBAR_TAB: i32 = 33;
 const STRIP: i32 = 600;
+const AUTO_HIDE: i32 = 634;
+const SNAP: i32 = 635;
 const DEFAULTS: i32 = 601;
 const SLOT: i32 = 610;
 const POINTER_TAB: i32 = 30;
@@ -225,7 +227,21 @@ impl Template {
             "&Reset shortcuts",
         );
 
-        t.label(602, [20, 49, 211, 18], "Pinned pointers");
+        t.label(602, [20, 49, 119, 18], "Pinned pointers");
+        t.item(
+            BUTTON,
+            AUTO_HIDE,
+            WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+            [150, 48, 80, 19],
+            "Auto-hide",
+        );
+        t.item(
+            BUTTON,
+            SNAP,
+            WS_TABSTOP | BS_AUTOCHECKBOX as u32,
+            [234, 48, 103, 19],
+            "Snap to edges",
+        );
         t.item(
             BUTTON,
             DEFAULTS,
@@ -382,6 +398,11 @@ impl Dialog {
         self.set_keys(o.shortcuts);
     }
     fn sync_pins(&self, o: &Options) {
+        for (id, enabled) in [(AUTO_HIDE, o.layout.auto_hide), (SNAP, o.layout.snap)] {
+            unsafe {
+                SendDlgItemMessageW(self.0, id, BM_SETCHECK, usize::from(enabled), 0);
+            }
+        }
         for i in 0..14 {
             unsafe {
                 SendDlgItemMessageW(
@@ -630,6 +651,17 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                         dialog.sync_pins(&*ptr);
                         1
                     }
+                    id @ (AUTO_HIDE | SNAP) => {
+                        let checked = SendDlgItemMessageW(hwnd, id, BM_GETCHECK, 0, 0) == 1;
+                        if id == AUTO_HIDE {
+                            (*ptr).layout.auto_hide = checked;
+                        } else {
+                            (*ptr).layout.snap = checked;
+                        }
+                        InvalidateRect(GetDlgItem(hwnd, id), null(), 0);
+                        InvalidateRect(GetDlgItem(hwnd, NOTE), null(), 0);
+                        1
+                    }
                     id @ 620..=633 => {
                         let bit = 1 << (id - 620);
                         if SendDlgItemMessageW(hwnd, id, BM_GETCHECK, 0, 0) == 1 {
@@ -643,6 +675,7 @@ unsafe extern "system" fn callback(hwnd: HWND, msg: u32, w: usize, l: isize) -> 
                     }
                     DEFAULTS => {
                         (*ptr).layout = Default::default();
+                        InvalidateRect(GetDlgItem(hwnd, NOTE), null(), 0);
                         (*ptr).favorites = Default::default();
                         dialog.sync_pins(&*ptr);
                         1

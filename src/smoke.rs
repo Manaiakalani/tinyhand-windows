@@ -33,6 +33,8 @@ fn child() {
         };
         app.mouse(WM_LBUTTONDOWN, grip);
         assert!(app.scene.drag.is_some());
+        app.refresh_display();
+        assert!(app.scene.drag.is_some());
         app.mouse(WM_MOUSEMOVE, origin);
         app.mouse(WM_LBUTTONUP, origin);
         assert!(app.scene.drag.is_none() && app.scene.strokes.is_empty());
@@ -126,7 +128,11 @@ fn desktop() {
                 theme as isize,
             );
             SendDlgItemMessageW(dialog(), 33, BM_CLICK, 0, 0);
-            assert!(visible(610) && !visible(21));
+            assert!(visible(610) && visible(634) && visible(635) && !visible(21));
+            SendDlgItemMessageW(dialog(), 634, BM_CLICK, 0, 0);
+            if command != IDOK {
+                SendDlgItemMessageW(dialog(), 635, BM_CLICK, 0, 0);
+            }
             SendDlgItemMessageW(
                 dialog(),
                 if command == IDOK { 629 } else { 628 },
@@ -171,6 +177,8 @@ fn desktop() {
                 && read()["shortcuts"]["Toggle pointer"] == "Ctrl+Alt+J"
                 && read()["theme"] == "dark"
                 && read()["toolbarHidden"] == 512
+                && read()["toolbarAutoHide"] == true
+                && read()["toolbarSnap"] == true
                 && read()["favorites"][0] == "robot"
                 && read()["favorites"][4] == "lavender"
                 && read()["inkThickness"] == 12

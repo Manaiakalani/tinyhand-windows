@@ -10,28 +10,38 @@ impl App {
         if self.scene.pass {
             return;
         }
+        if self.scene.drag.is_some()
+            && self
+                .surface
+                .as_ref()
+                .is_some_and(|surf| surf.crossed_monitor(p))
+        {
+            self.change_display(p);
+        }
         let Some(surf) = &self.surface else { return };
         let p = surf.local(p);
         let s = &mut self.scene;
         self.dirty = true;
         let (w, h) = (surf.size.cx as f32, surf.size.cy as f32);
         if let Some(offset) = s.drag {
-            s.layout.move_to(w, h, p - offset);
+            let (_, _, d) = s.layout.bar(w, h);
+            s.layout.move_to(
+                w,
+                h,
+                p - tiny_skia::Point::from_xy(offset.x * d, offset.y * d),
+            );
             if msg == WM_LBUTTONUP {
-                s.drag = None;
-                unsafe {
-                    ReleaseCapture();
-                }
-                self.save();
+                self.finish_drag();
             }
             return;
         }
         if msg == WM_LBUTTONDOWN {
-            if let Some(i) = s.layout.hit(w, h, p) {
+            if let Some(i) = s.toolbar_hit(w, h, p) {
+                s.reveal_toolbar();
                 match i {
                     GRIP => {
-                        let (x, y, _) = s.layout.bar(w, h);
-                        s.drag = Some(p - tiny_skia::Point::from_xy(x, y));
+                        let (x, y, d) = s.layout.bar(w, h);
+                        s.drag = Some(tiny_skia::Point::from_xy((p.x - x) / d, (p.y - y) / d));
                         unsafe {
                             SetCapture(self.hwnd);
                             SetCursor(LoadCursorW(std::ptr::null_mut(), IDC_SIZEALL));

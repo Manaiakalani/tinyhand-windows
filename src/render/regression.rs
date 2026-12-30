@@ -37,11 +37,17 @@ fn partial_frames_match_clean_redraws() {
                 2 => scene.strokes[0].points.push(scene.pos),
                 3 => scene.strokes[0].done = Some(Instant::now()),
                 4 => scene.layout.position = [0., 0.],
-                5 => scene.sound = false,
+                5 => {
+                    scene.sound = false;
+                    scene.collapsed = true;
+                }
                 7 => scene.layout.hidden = 0x172b,
                 10 => scene.layout.position = [1., 0.4],
                 11 => scene.pass = true,
-                6 => scene.hand = None,
+                6 => {
+                    scene.hand = None;
+                    scene.collapsed = false;
+                }
                 8 => scene.strokes.clear(),
                 9 => scene.hand = Hand::load(4),
                 _ => {}

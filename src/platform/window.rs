@@ -100,6 +100,11 @@ impl Drop for Surface {
     }
 }
 impl Surface {
+    pub fn crossed_monitor(&self, pos: POINT) -> bool {
+        let p = self.local(pos);
+        (p.x < 0. || p.y < 0. || p.x >= self.size.cx as f32 || p.y >= self.size.cy as f32)
+            && !unsafe { MonitorFromPoint(pos, MONITOR_DEFAULTTONULL) }.is_null()
+    }
     pub fn new(pos: POINT) -> Option<Self> {
         let mut info = MONITORINFOEXW::default();
         info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;

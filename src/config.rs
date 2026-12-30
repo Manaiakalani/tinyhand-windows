@@ -90,6 +90,8 @@ impl Config {
             "inkThickness":s.thickness,
             "theme":s.mode.id(),
             "toolbarHidden":s.layout.hidden,
+            "toolbarAutoHide":s.layout.auto_hide,
+            "toolbarSnap":s.layout.snap,
             "toolbarPosition":s.layout.position,
             "favorites":s.favorites.ids(&s.library),
             "soundOn": s.sound,
@@ -131,6 +133,8 @@ impl Config {
 }
 pub fn decode(v: Value) -> (Scene, usize) {
     let mut scene = Scene::new(STYLES.iter().position(|s| v["style"] == s.id).unwrap_or(0));
+    scene.layout.auto_hide = v["toolbarAutoHide"].as_bool().unwrap_or_default();
+    scene.layout.snap = v["toolbarSnap"].as_bool().unwrap_or(true);
     scene.layout.hidden = v["toolbarHidden"].as_u64().unwrap_or_default() as u16 & 0x3fff;
     for (i, coord) in scene.layout.position.iter_mut().enumerate() {
         if let Some(f) = v["toolbarPosition"][i].as_f64() {
@@ -188,6 +192,9 @@ mod tests {
         scene.ink_color = Some(0x013579);
         scene.thickness = 14;
         assert_eq!(scene.mode, crate::theme::Mode::System);
+        assert!(!scene.layout.auto_hide && scene.layout.snap);
+        scene.layout.auto_hide = true;
+        scene.layout.snap = false;
         scene.layout.hidden = 1025;
         scene.layout.position = [0.27, 0.13];
         scene.mode = crate::theme::Mode::Dark;

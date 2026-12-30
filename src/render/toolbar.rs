@@ -283,10 +283,43 @@ impl StripState {
     }
 }
 impl Scene {
+    pub fn reveal_toolbar(&mut self) {
+        self.collapsed = false;
+        self.toolbar_idle = Instant::now();
+    }
+    pub fn toolbar_hit(&self, w: f32, h: f32, p: Point) -> Option<usize> {
+        if self.collapsed {
+            // Keep the grip anchored to the expanded layout, including on narrow displays.
+            let (left, y, d) = self.layout.bar(w, h);
+            return ((p.y - y).abs() <= d * 0.63
+                && (-0.13..HANDLE + 0.13).contains(&((p.x - left) / d)))
+            .then_some(GRIP);
+        }
+        self.layout.hit(w, h, p)
+    }
+    pub fn update_toolbar(&mut self, w: f32, h: f32, p: Point, now: Instant) -> bool {
+        let was = self.collapsed;
+        if !self.layout.auto_hide
+            || self.drag.is_some()
+            || (!self.drawing() && self.toolbar_hit(w, h, p).is_some())
+        {
+            self.toolbar_idle = now;
+            self.collapsed = false;
+        } else if now.saturating_duration_since(self.toolbar_idle)
+            >= std::time::Duration::from_millis(1500)
+        {
+            self.collapsed = true;
+        }
+        was != self.collapsed
+    }
     pub(super) fn toolbar(&mut self, c: &mut PixmapMut, hover: Option<usize>) {
         let state = StripState {
             layout: Layout {
-                hidden: self.layout.hidden,
+                hidden: if self.collapsed {
+                    0x3fff
+                } else {
+                    self.layout.hidden
+                },
                 ..Default::default()
             },
             dark: theme::dark(),
@@ -308,7 +341,7 @@ impl Scene {
             .is_none_or(|old| old.size != size || old.state != state || old.pins != pins)
         {
             let Some(mut pixels) = Pixmap::new(
-                (d * (self.layout.units() + 1.)).ceil() as u32,
+                (d * (state.layout.units() + 1.)).ceil() as u32,
                 (d * 2.).ceil() as u32,
             ) else {
                 return;
@@ -345,17 +378,23 @@ pub(super) fn laser(c: &mut PixmapMut, p: Point, r: f32) {
 
 pub const GRIP: usize = BUTTONS;
 const HANDLE: f32 = 0.61;
+const SIDE: f32 = 0.30;
+const END: f32 = SIDE + 0.5;
 
 // Store fractions of the available travel, so resizing never strands the grip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Layout {
     pub hidden: u16,
+    pub auto_hide: bool,
+    pub snap: bool,
     pub position: [f32; 2],
 }
 impl Default for Layout {
     fn default() -> Self {
         Self {
             hidden: 0,
+            auto_hide: false,
+            snap: true,
             position: [0.5, 1.],
         }
     }
@@ -376,26 +415,33 @@ impl Layout {
             .min(w / (self.units() + 1.))
             .min(h / 2.);
         (
-            (w - (self.units() + 1.) * d).max(0.),
-            (h - 2. * d).max(0.),
+            (w - (self.units() + 2. * SIDE) * d).max(0.),
+            (h - 2. * END * d).max(0.),
             d,
         )
     }
     pub fn bar(self, w: f32, h: f32) -> (f32, f32, f32) {
         let (dx, dy, d) = self.travel(w, h);
         (
-            d * 0.5 + dx * self.position[0],
-            d + dy * self.position[1],
+            d * SIDE + dx * self.position[0],
+            d * END + dy * self.position[1],
             d,
         )
     }
     pub fn move_to(&mut self, w: f32, h: f32, p: Point) {
         let (dx, dy, d) = self.travel(w, h);
-        if dx > 0. {
-            self.position[0] = ((p.x - d * 0.5) / dx).clamp(0., 1.);
-        }
-        if dy > 0. {
-            self.position[1] = ((p.y - d) / dy).clamp(0., 1.);
+        for (coord, travel, offset) in [(0, dx, p.x - d * SIDE), (1, dy, p.y - d * END)] {
+            if travel < 1. {
+                continue;
+            }
+            let fraction = (offset / travel).clamp(0., 1.);
+            let edge = fraction.round();
+            self.position[coord] =
+                if self.snap && (fraction - edge).abs() * travel <= (d * 0.55).min(travel * 0.2) {
+                    edge
+                } else {
+                    fraction
+                };
         }
     }
     pub fn hit(self, w: f32, h: f32, p: Point) -> Option<usize> {
@@ -414,6 +460,43 @@ impl Layout {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn snap_is_optional_on_all_edges() {
+        let mut layout = Layout::default();
+        let (w, h) = (1920., 1080.);
+        for corner in [[0., 0.], [0., 1.], [1., 0.], [1., 1.]] {
+            layout.position = corner;
+            let (x, y, _) = layout.bar(w, h);
+            let near = Point::from_xy(x + 10. - 20. * corner[0], y + 10. - 20. * corner[1]);
+            layout.snap = false;
+            layout.move_to(w, h, near);
+            assert_ne!(layout.position[0], corner[0]);
+            assert_ne!(layout.position[1], corner[1]);
+            layout.snap = true;
+            layout.move_to(w, h, near);
+            assert_eq!(layout.position, corner);
+        }
+    }
+    #[test]
+    fn idle_toolbar_only_accepts_grip_and_stays_open_during_drag() {
+        let mut s = Scene::new(0);
+        s.layout.auto_hide = true;
+        let now = Instant::now();
+        let later = now + std::time::Duration::from_secs(2);
+        let (x, y, d) = s.layout.bar(900., 600.);
+        let grip = Point::from_xy(x + d * 0.3, y);
+        let slot = Point::from_xy(x + d, y);
+        let away = Point::from_xy(0., 0.);
+        assert!(!s.update_toolbar(900., 600., away, now));
+        assert!(s.update_toolbar(900., 600., away, later));
+        assert_eq!(s.toolbar_hit(900., 600., slot), None);
+        assert_eq!(s.toolbar_hit(900., 600., grip), Some(GRIP));
+        assert!(s.update_toolbar(900., 600., grip, later));
+        assert_eq!(s.toolbar_hit(900., 600., slot), Some(0));
+        s.drag = Some(away);
+        assert!(!s.update_toolbar(900., 600., away, later + std::time::Duration::from_secs(3)));
+        assert!(!s.collapsed);
+    }
     #[test]
     fn condensed_buttons_keep_ids_and_grip() {
         let mut layout = Layout {
@@ -441,7 +524,7 @@ mod tests {
         assert_eq!(layout.position, [1., 0.]);
         for (w, h) in [(320., 240.), (1920., 1080.), (3840., 2160.)] {
             let (x, y, d) = layout.bar(w, h);
-            assert!(x >= 0. && x + layout.units() * d < w && y >= d);
+            assert!(x >= 0. && x + layout.units() * d < w && y >= d * END);
             assert_eq!(layout.hit(w, h, Point::from_xy(x + 0.3 * d, y)), Some(GRIP));
         }
     }

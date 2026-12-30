@@ -13,9 +13,7 @@ The executable embeds all 36 hands and 15 tap sounds. It runs without an install
 | Action | Control |
 | --- | --- |
 | Toggle the overlay | Ctrl+Alt+H or click the tray icon |
-| Open Settings | Drag the six-dot grip on the left of the floating toolbar to move it. TinyHand remembers the position relative to the available space on each screen. The grip stays visible even if you hide all the buttons.
-
-Right-click the tray icon or open **…** and choose **Settings** |
+| Open Settings | Right-click the tray icon or open **…** and choose **Settings** |
 | Temporarily click through | Hold Space while the pointer has focus |
 | Toggle click-through | Ctrl+Alt+P |
 | Undo / redo a stroke | Ctrl+Z / Ctrl+Y or the curved toolbar arrows |
@@ -41,9 +39,13 @@ Open Settings from the tray menu. Use **Ctrl+Tab** to switch between pages.
 
 **Save changes** applies all four pages together. **Cancel** discards the edits. Esc hides the overlay outside Settings.
 
-### Pin a favorite
+### Move and hide the toolbar
 
 Drag the six-dot grip on the left of the floating toolbar to move it. TinyHand remembers the position relative to the available space on each screen. The grip stays visible even if you hide all the buttons.
+
+In **Settings → Toolbar**, enable **Auto-hide** to collapse the toolbar to its grip after 1.5 seconds away. Hover over the grip to reveal the buttons. **Snap to edges** is on by default. Drag near an edge or corner to snap into place, or turn snapping off for precise placement. Resetting the toolbar also restores these defaults.
+
+### Pin a favorite
 
 Right-click the tray icon or open **…** on the overlay. Choose **Pin current pointer** and a slot to save the current selection immediately. **Pinned pointers** shows previews and the current keyboard shortcuts. **Customize toolbar…** opens the Toolbar page directly. Keys follow the slot, so the first key always selects the first favorite.
 

@@ -60,6 +60,8 @@ pub struct Scene {
     pub thickness: u8,
     pub layout: Layout,
     pub drag: Option<Point>,
+    collapsed: bool,
+    toolbar_idle: Instant,
     pub mode: crate::theme::Mode,
     pub favorites: crate::favorites::Favorites,
     pub thumbs: Vec<Pixmap>,
@@ -85,6 +87,8 @@ impl Scene {
             thickness: 0,
             layout: Default::default(),
             drag: None,
+            collapsed: false,
+            toolbar_idle: Instant::now(),
             mode: Default::default(),
             favorites: Default::default(),
             thumbs: PINNED
@@ -174,7 +178,7 @@ impl Scene {
         } else if self.drag.is_some() {
             Some(GRIP)
         } else {
-            self.layout.hit(w, h, p)
+            self.toolbar_hit(w, h, p)
         };
         if hover.is_none() || self.drawing() {
             if let Some(hand) = &self.hand {
